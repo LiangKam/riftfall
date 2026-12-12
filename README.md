@@ -1,8 +1,8 @@
 # RIFTFALL Ⅱ · 逆潮
 
-[进入天门群岛](https://liangkam.github.io/riftfall/) · [第一章「冷却大厅」](https://liangkam.github.io/riftfall/classic.html)
+[进入天门海峡](https://liangkam.github.io/riftfall/) · [第一章「冷却大厅」](https://liangkam.github.io/riftfall/classic.html)
 
-从海崖滑翔到望潮台，抬头选一座发光的潮塔，牵引过去。风巢的掠翼会收拢翅膀向你俯冲，潮汐轮则会放出沿地面扩散的震潮。两座潮塔都解除后，前往天门，打碎巨鳐身上的三枚控制眼。等它转过身，再牵引到它背上，一起穿越天门。
+北大西洋的近海观测站在风暴中失联。沿着吊机和雷达塔之间的航线滑翔到 01 号甲板，抬头选一座发光的潮塔，牵引过去。风巢的掠翼会收拢翅膀向你俯冲，潮汐轮则会放出沿地面扩散的震潮。两座潮塔都解除后，前往天门，打碎巨鳐身上的三枚控制眼。等它转过身，再牵引到它背上，一起穿越天门。
 
 ## 怎么玩
 
@@ -22,4 +22,4 @@
 
 ## 资源
 
-Three.js r170 与 RGBELoader 按 [MIT 许可](LICENSE-three.txt) 随项目分发。海岛使用 Poly Haven 的 [Rock Face 03](https://polyhaven.com/a/rock_face_03)、[Industrial Sunset Pure Sky](https://polyhaven.com/a/industrial_sunset_puresky)、[Concrete Floor 02](https://polyhaven.com/a/concrete_floor_02) 和 [Rusty Metal 02](https://polyhaven.com/a/rusty_metal_02)。材质与 HDR 环境按 [CC0](https://polyhaven.com/license) 提供。音乐和音效由 Web Audio 实时合成。
+Three.js r170 与 RGBELoader 按 [MIT 许可](LICENSE-three.txt) 随项目分发。海岛使用 Poly Haven 的 [Rock Face 03](https://polyhaven.com/a/rock_face_03)、[Overcast Soil Pure Sky](https://polyhaven.com/a/overcast_soil_puresky)、[Concrete Floor 02](https://polyhaven.com/a/concrete_floor_02) 和 [Rusty Metal 02](https://polyhaven.com/a/rusty_metal_02)。材质与 HDR 环境按 [CC0](https://polyhaven.com/license) 提供。音乐和音效由 Web Audio 实时合成。

@@ -615,11 +615,59 @@ body > canvas {position:fixed; width:100%;height:100%;touch-action:none}
  .touch #hint {max-width:42vw;text-align:center;white-space:normal}
 }
 #hud.orbit > :not(#touchDeck), #hud.orbit #touchDeck > :not([data-pad=pause]) { display:none !important }
+/* 风暴海峡中的仪表，降落前仅保留坐标和暂停入口。 */
+:root {--ice:#e6ece7;--amber:#edaa59;--line:#e9ede530}
+#veil {background:linear-gradient(90deg,#0a1014e6,#11171bbc 24%,transparent 64%),linear-gradient(0deg,#080e12ed,transparent 38%)}
+.sector {color:#ddddd8;letter-spacing:.2em}
+.sector svg {display:none}
+.sector span {color:#b8c1c2}
+#title {font-weight:600;letter-spacing:.29em}
+#brief {font-weight:400;letter-spacing:.04em;color:#dadfdb}
+#go {background:#e9e7de;color:#182026;clip-path:none;box-shadow:none;letter-spacing:.15em;font-weight:700;border-left:5px solid #bd6826}
+#go::after,.controls::before {display:none}
+#go:enabled:hover {background:#fff9ea}
+.actions button:not(#go) {background:#0e131640;border:1px solid #fff5;clip-path:none}
+#hud {text-shadow:0 1px 4px #000,0 1px 10px #111b}
+#top span,#msg:not(:empty),#bottom>div,#bottom #ammo {background:none;border:none;clip-path:none}
+#top span {font-weight:500;letter-spacing:.13em;padding:.35em 0}
+#top #wave {border-left:2px solid #ecb167;padding-left:.72em}
+#wave::before,#score::before {display:none}
+#top #score {font:600 15px var(--mono)}
+#msg:not(:empty) {font-weight:500;background:linear-gradient(90deg,transparent,#0b121672 34% 66%,transparent)}
+#bottom {font-size:clamp(22px,2vw,38px);font-weight:500;font-style:normal}
+#bottom #ammo {font:500 clamp(14px,1.15vw,21px) "Microsoft YaHei",sans-serif;letter-spacing:.1em}
+#bottom #ammo::after {height:2px;width:100%;margin-top:8px;box-shadow:0 1px 4px #000a}
+#bottom>div {padding:0}
+#bottom .meter {transform:none;mask-image:none;height:3px;margin-top:6px;box-shadow:0 1px 4px #0008}
+.suit {min-width:clamp(146px,12vw,248px)}
+#dash {bottom:calc(6% + 50px)}
+#dash kbd {background:none;border:1px solid #fff8}
+#hint {font-weight:500;font-size:clamp(12px,1vw,16px)}
+.pin {color:#e4eae9}
+.pin span {background:#12191daa;color:#e8ecea;border:none;font-weight:500}
+.pin.chosen span {background:#f0dfbf;color:#141718}
+.pin.chosen i {color:#ffcb77;box-shadow:0 0 6px #0006}
+#touchDeck [data-pad=reload].ready {border-color:#ffce7c;background:#b5671dbd}
+#touchDeck [data-pad=fire] {background:#c678315e;border:2px solid #ebc48d;box-shadow:inset 0 0 0 4px #ffdf8b22}
+.touch #top #score,.touch #top #wave,.touch #bottom #ammo {font-size:12px}
+.touch #bottom>div {background:linear-gradient(#08101511,#08101561)}
+.touch #bottom #ammo {padding-right:8px}
+.touch #hint {font-size:11px}
+#location {display:none}
+#hud.drop #location {display:flex;flex-direction:column;position:absolute;bottom:9%;left:var(--gutter);font-size:clamp(20px,2.1vw,38px);gap:.34em;font-weight:600;letter-spacing:.28em}
+#location small {font:500 clamp(10px,.85vw,14px) var(--mono);letter-spacing:.17em;color:#f3c991}
+#location span {font-size:clamp(11px,1vw,16px);font-weight:400;letter-spacing:.15em}
+#hud.drop > :not(#location,#touchDeck), #hud.drop #touchDeck > :not([data-pad=pause]) {display:none!important}
+@media (orientation:portrait){
+ #veil {background:linear-gradient(0deg,#090e12 4%,#0b1117de 32%,transparent 72%)}
+ #hud.drop #location {bottom:12%}
+}
 </style>
 </head>
 <body>
 <div id="red"></div>
 <div id="hud">
+  <div id="location"><small>NORTH ATLANTIC　 /　 05:42 UTC</small>天门海峡<span>近海观测站　·　降落区 01</span></div>
   <div id="top"><span id="wave"></span><span id="score"></span></div>
   <div id="nav"></div><div id="hint"></div><div id="alert"></div>
   <div id="cross"></div>
@@ -656,7 +704,7 @@ body > canvas {position:fixed; width:100%;height:100%;touch-action:none}
   <section>
     <small class="sector">
       <svg aria-hidden="true" viewBox="0 0 44 32"><path d="M0 31 19 0h8L8 31zm13 0L29 5l4 7-12 19zm12 0 10-16 9 16z"/></svg>
-      TIDEBREAK<span>CHAPTER　02</span>
+      NORTH ATLANTIC<span>CH. 02　/　05:42 UTC</span>
     </small>
     <h1>RIFTFALL
       <!-- 保留可读标题，字标用矢量轮廓避免依赖本机字体。 -->
@@ -675,14 +723,14 @@ body > canvas {position:fixed; width:100%;height:100%;touch-action:none}
             M504 0H537V89H578V116H504Z
             M586 0H619V89H650V116H586Z"/>
         </defs>
-        <g transform="translate(21 0) skewX(-10) scale(.965 1)">
+        <g transform="translate(4 0) skewX(-2) scale(.992 1)">
           <use href="#wordmark" fill="url(#type-metal)"/>
 
         </g>
       </svg>
     </h1>
-    <h2 id="title">逆潮<i>　/　</i><span>天门群岛</span></h2>
-    <p id="brief">从云端跃下，夺回两座潮塔。<span>解开巨鳐的束缚，骑上它穿越天门。</span></p>
+    <h2 id="title">逆潮<i>　/　</i><span>天门海峡</span></h2>
+    <p id="brief">海上观测站失联。<span>夺回东西两座潮塔，解救受困的巨鳐。</span></p>
     <div class="actions">
       <button id="go" disabled>正在加载</button>
       <button id="settings" title="设置" aria-label="设置">
@@ -718,6 +766,19 @@ body > canvas {position:fixed; width:100%;height:100%;touch-action:none}
   <label>画面质量<select id="quality"><option value="1">高 · 动态倒影</option><option value="0.83">均衡 · 动态倒影</option><option value="0.65">流畅 · 关闭倒影</option></select></label>
   <small>设置自动保存在本机</small>
 </dialog>
+<!-- 让回访玩家同时切换渲染器、关卡与交互脚本，避免混用上一版缓存。 -->
+<script type="importmap">
+{"imports":{
+  "./tide.js":"./tide.js?v=storm1",
+  "./sea.js":"./sea.js?v=storm1",
+  "./gauntlets.js":"./gauntlets.js?v=storm1",
+  "./graphics.js":"./graphics.js?v=storm1",
+  "./audio.js":"./audio.js?v=storm1",
+  "./encounters.js":"./encounters.js?v=storm1",
+  "./leviathan.js":"./leviathan.js?v=storm1",
+  "./archipelago.js":"./archipelago.js?v=storm1"
+}}
+</script>
 <script type="module">
 import('./tide.js').catch(error=>{
   console.error(error);

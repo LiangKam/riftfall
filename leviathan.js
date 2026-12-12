@@ -103,9 +103,9 @@ export function createLeviathan() {
   body.name='Leviathan';
   const skin=batch(), veins=batch(), plumes=batch();
   const armor=tint(0x26303d), ink=tint(0x0b121b), black=tint(0x060a11);
-  const steel=tint(0x8695a1), bronze=tint(0xad682c), gold=tint(0xffc66e);
+  const steel=tint(0x8695a1), bronze=tint(0x735749), gold=tint(0xb1a18a);
   const shell=tint(0x445564), shadow=tint(0x16212c);
-  const blue=tint(0x27dbff,1.85), ice=tint(0x99f9ff,3.4), fire=tint(0xff9c36,3.2);
+  const blue=tint(0x76b2b9,.89), ice=tint(0xaccfd6,1.65), fire=tint(0xe58950,1.8);
   const shade=(c,t)=>c.clone().multiplyScalar(t);
   const blend=(a,b,t)=>a.clone().lerp(b,t);
   const joints=[], rest=[];
@@ -352,7 +352,7 @@ export function createLeviathan() {
       skin.sheet(1,3,(u,v)=>scale(.36+.28*u,.13+.63*v,.034),bronze,carrier);
     }
     const lens=batch();
-    const hot=tint(0xff1e03,1.84), rim=tint(0xff5905,3.12), white=tint(0xffbf50,6.24);
+    const hot=tint(0xff1e03,1.84), rim=tint(0xff5905,3.12), white=tint(0xffb272,4.15);
     lens.sheet(main?72:48,10,(u,v)=>{
       const a=u*TAU, r=.004+.859*v;
       return V(r*cos(a),r*sin(a),.12+.41*(1-r*r));
@@ -404,33 +404,11 @@ export function createLeviathan() {
   }
 
   const intact=[1,1,1];
-  // 背部悬浮的双层分段环。两层共用装甲和发光批次，独立反向转动。
-  const hub=joint(spine,0,7.42,-4.1,'Aureole');
-  const wheel=joint(hub,0,7.42,-4.1,'Inner race');
-  const halo=(x,y,z)=>V(x,y+7.42,z-4.1);
-  hoop(skin,hub,halo,7.82,.10,.13,gold,0,TAU,80);
-  arc(veins,hub,halo,7.48,.075,.11,fire,0,TAU,96);
-  arc(veins,hub,halo,8.64,.04,0,shade(blue,.82),0,TAU,96);
-  hoop(skin,wheel,halo,6.96,.095,.15,bronze,0,TAU,80);
-  for(let i=0;i<12;i++) {
-    const a=TAU*i/12, b=a+PI/6;
-    hoop(skin,hub,halo,8.21,.38,.32,armor,a+.036,b-.036,7);
-    arc(skin,hub,halo,8.23,.16,.33,gold,a+.061,b-.061,9);
-    arc(veins,hub,halo,8.23,.055,.35,fire,a+.084,b-.084,8);
-    arc(veins,wheel,halo,6.64,.11,.15,blue,a+.11,b-.09,6);
-    for(let k=0;k<5;k++) {
-      const t=a+k*PI/30;
-      arc(skin,wheel,halo,7.18,k?.25:.51,.18,gold,t,t+.029,1);
-    }
-    const spinelet=t=>{
-      const r=7.5+(i%3===0 ? 3.6 : 1.72)*t;
-      return halo(r*cos(a),r*sin(a),.12+.62*sin(PI*t));
-    };
-    sweep(skin,hub,spinelet,t=>.55*pow(1-t,.7)+.01,t=>.44*(1-t)+.01,
-      (u,t)=>t>.75?gold:armor,6,6,V(0,0,1));
-    line(veins,hub,t=>spinelet(t).add(V(0,0,.49*(1-t))),.061,ice,6,4);
+  // 背脊是连在皮肤上的鳍片，沿躯干逐段收窄。
+  for(let i=0;i<9;i++){
+    const z=4-i*1.45,h=2.6+Math.sin(i*.38)*1.6;
+    sweep(skin,spine,t=>V(0,1.35+h*t,z-2.7*t*t),t=>.56*(1-t)+.035,t=>1.15*(1-t)+.05,shadow,8,7,V(0,0,1));
   }
-
   const tail=[];
   for(let i=0;i<14;i++) tail.push(joint(i?tail[i-1]:spine,0,0,-10.3-i*2.15,'Spine '+i));
   const lash=p=>{
@@ -521,8 +499,6 @@ export function createLeviathan() {
       joints[tail[i]].rotation.set(.074*cos(p-.64)+.046*fall,
         (.12+.025*danger)*sin(p),.055*cos(p+.84));
     }
-    joints[hub].rotation.set(.17+.097*cos(.89*t)+fall*.87,.1*sin(.73*t),.134*t+.3*surge);
-    joints[wheel].rotation.z=-.49*t-surge;
     for(let j=0;j<trails.length;j++) {
       const jet=joints[trails[j]];
       jet.scale.z=.91+.12*sin(13*t+j*2.3)+danger*.63;

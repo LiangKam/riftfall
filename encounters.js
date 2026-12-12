@@ -5,8 +5,8 @@ import {islands} from './sea.js';
 const V=(...a)=>new T.Vector3(...a), pi=Math.PI,tau=pi*2;
 const glow=(hex,k)=>new T.MeshBasicMaterial({color:new T.Color(hex).multiplyScalar(k),fog:false});
 const alloy=(color,metalness=.6)=>new T.MeshStandardMaterial({color,metalness,roughness:.35,side:T.DoubleSide});
-const dark=alloy(0x152534),gold=alloy(0xd39746),enamel=alloy(0xffe1b2,.32);
-const plasma=glow(0xff4114,5),ice=glow(0x4cf9ff,3.2),pearl=glow(0xffc853,4);
+const dark=alloy(0x293134),gold=alloy(0xa3805e),enamel=alloy(0x999c96,.32);
+const plasma=glow(0xff531b,2.85),ice=glow(0xbcd0cf,1.35),pearl=glow(0xff804d,1.85);
 const jewel=new T.OctahedronGeometry(1),orb=new T.IcosahedronGeometry(1,2);
 const hoop=new T.TorusGeometry(1,.036,6,48),box=new T.BoxGeometry();
 function mesh(p,g,m,x=0,y=0,z=0,w=1,h=w,d=w){
@@ -45,7 +45,10 @@ function kestrel(world,index){
    }
  }};
 }
-export function createEncounters(world){
+export function createEncounters(world,rust){
+ // 潮轮的叶片和轮毂以盐蚀钢板为基底，只保留四个热源辨认目标。
+ const blade=alloy(0xd1c9b7,.53),oxide=alloy(0x936148,.39);
+ for(const mat of [blade,oxide]){mat.map=rust;mat.roughness=.67}
  const boss=createLeviathan();world.add(boss.body);
  const flock=[0,1,2,3,4].map(i=>kestrel(world,i));
  const mill=group(world,26,18,-14),rim=group(mill),blades=[];
@@ -61,21 +64,24 @@ export function createEncounters(world){
    stamp.scale.set(w,h,.47);stamp.updateMatrix();obj.setMatrixAt(i,stamp.matrix);
   }
  }
- for(const [radius,m,thickness] of [[9.4,gold,15],[9.95,dark,32],[10.12,ice,4],[8,plasma,5],[2.55,enamel,15],[1.9,gold,12]]){
+ for(const [radius,m,thickness] of [[9.27,oxide,15],[9.95,dark,32],[10.12,blade,5],[8,dark,7],[2.55,enamel,15],[1.9,blade,12]]){
   mesh(mill,hoop,m,0,0,0,radius,radius,thickness);
  }
  mesh(mill,orb,dark,0,0,-.3,2.5,2.5,1);
- const eye=mesh(mill,orb,ice,0,0,.77,1.18,1.18,.56);
+ mesh(mill,orb,blade,0,0,.77,1.28,1.28,.56);
+ mesh(mill,hoop,dark,0,0,1.16,.74,.74,2.6);
+ mesh(mill,orb,oxide,0,0,1.32,.65,.65,.32);
  for(let i=0;i<20;i++){
   const arm=group(rim);arm.rotation.z=i*tau/20;
-  const vane=mesh(arm,jewel,i%2?gold:dark,0,5.38,0,1.14,3.75,.42);
-  vane.rotation.set(0,.41,-.16);
+  const vane=mesh(arm,box,i%5===0?oxide:blade,0,5.38,0,1.68,6.57,.19);
+  vane.rotation.set(.065,.51,-.12);
+   mesh(arm,box,dark,.64,5.46,.24,.12,6.65,.21).rotation.z=-.12;
   mesh(arm,box,dark,0,9.5,0,1.05,1.82,1.25);
-  mesh(arm,box,pearl,0,9.5,.65,.17,1.64,.13);
+  mesh(arm,box,oxide,0,9.5,.65,.27,1.64,.13);
   if(i%5===0){
    const cell=group(arm,0,6.62,1.26);blades.push(cell);
    mesh(cell,orb,dark,0,0,0,1.52,1.52,.66);
-   mesh(cell,hoop,pearl,0,0,.45,1.34,1.34,3);
+   mesh(cell,hoop,oxide,0,0,.45,1.34,1.34,4);
    mesh(cell,orb,plasma,0,0,.7,1.07,1.07,.73);
    mesh(cell,hoop,dark,0,0,1.31,.81,.81,1.62);
    mesh(cell,hoop,pearl,0,0,1.51,.55,.55,1.2);
@@ -88,11 +94,10 @@ export function createEncounters(world){
  }
  const gates=islands.map(({x,y,z},i)=>{
   const anchor=group(world,x,y+6.3,z);
-  const gem=mesh(anchor,jewel,ice,0,0,0,.95,2.12,.95);
-  const a=mesh(anchor,hoop,gold,0,0,0,2.65,2.65,5);
-  const b=mesh(anchor,hoop,ice,0,0,0,2.34,2.34,1.15);
-  mesh(anchor,box,ice,0,-3,0,.055,6,.055);
-  return {anchor,gem,a,b,i};
+  mesh(anchor,box,dark,0,-3.22,0,.17,6.44,.17);
+  mesh(anchor,box,oxide,0,-.6,0,.45,1.48,.45);
+  mesh(anchor,box,ice,0,.29,0,.32,.48,.32);
+  return {anchor,i};
  });
  function enter(stage){
   if(stage==='flock')return flock.map(({body},i)=>({body,i,hp:3,max:3,r:1.68,next:2+i*1.25}));
@@ -101,11 +106,10 @@ export function createEncounters(world){
   return [];
  }
  function update(t,dt,stage,age,targets,links,player,attack,done=[],portrait=false){
-  for(const {anchor,gem,a,b,i} of gates){
+  for(const {anchor,i} of gates){
    anchor.visible=links.includes(i);
    if(!anchor.visible)continue;
-   anchor.lookAt(player);anchor.position.y=islands[i].y+6.3+Math.sin(t*1.65+i)*.46;
-   gem.rotation.y=t;a.rotation.y=Math.cos(t)*1.1;b.rotation.x=Math.sin(t)*.85;
+   anchor.position.y=islands[i].y+6.3;
   }
   const active=stage==='flock';
   for(const bird of flock){
@@ -145,7 +149,7 @@ export function createEncounters(world){
   }
   mill.visible=stage!=='exit'&&stage!=='orbit';
   rim.rotation.z+=dt*(stage==='mill'?.43:done.includes(2)?0:.13);
-  eye.scale.setScalar(1.3+.18*Math.sin(t*4));
+
   blades.forEach((cell,i)=>cell.visible=stage==='mill'?targets[i].hp>0:!done.includes(2));
   const creature=boss.body;
   const vitals=stage==='boss'?targets.map(a=>a.hp/a.max):[1,1,1];

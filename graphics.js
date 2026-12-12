@@ -19,6 +19,8 @@ export function createGraphics(renderer, world, camera, mobile=false, ocean=fals
  const reflected=new THREE.PerspectiveCamera();
  reflected.matrixAutoUpdate=false;
  const flip=new THREE.Matrix4().makeScale(1,-1,1);
+ const raised=new THREE.Matrix4();
+ const plane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
  const screen=new THREE.Vector2();
  const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2));
  quad.frustumCulled=false;
@@ -113,7 +115,7 @@ export function createGraphics(renderer, world, camera, mobile=false, ocean=fals
     #else
     float forward=pow(max(dot(dir,normalize(vec3(-.48,.18,-1.))),0.),18.);
     float haze=(1.-exp(-min(dist,220.)*.003))*smoothstep(1.,3.,dist);
-    c+=vec3(1.,.59,.24)*forward*haze*.46;
+    c+=vec3(1.,.82,.65)*forward*haze*.24;
     if(warp>0.){
      vec2 ray=ndc*vec2(resolution.x/resolution.y,1.);
      float radius=length(ray);
@@ -124,7 +126,7 @@ export function createGraphics(renderer, world, camera, mobile=false, ocean=fals
     #endif
     vec3 glow=.075*texture2D(blur0,tex).rgb+.09*texture2D(blur1,tex).rgb+.12*texture2D(blur2,tex).rgb+
       .19*texture2D(blur3,tex).rgb+.22*texture2D(blur4,tex).rgb;
-    c+=glow*mix(.64,.70,isHdr)*(OPEN_SEA==1?.61:1.);
+    c+=glow*mix(.64,.70,isHdr)*(OPEN_SEA==1?.39:1.);
     c*=1.-.23*dot(ndc,ndc);
     c=max(vec3(.001),c*vec3(.962,1.01,1.06)-vec3(.010,.008,.006));
     gl_FragColor=vec4(c,1.);
@@ -154,7 +156,12 @@ export function createGraphics(renderer, world, camera, mobile=false, ocean=fals
   uniforms.warp.value=warp;
   if(reflect&&ground.parent.visible){
    // 上下翻转两次，保持右手坐标系。镜头和倒影使用同一投影矩阵。
-   reflected.matrix.copy(flip).multiply(camera.matrixWorld).multiply(flip);
+   const height=ground.userData.height||0;
+   // 以玩家脚下的湿甲板为镜面，切走桥下结构，避免倒影穿过地板。
+   raised.copy(flip);raised.elements[13]=2*height;
+   reflected.matrix.copy(raised).multiply(camera.matrixWorld).multiply(flip);
+   const clipping=renderer.clippingPlanes;
+   if(ocean){plane.constant=-height-.04;renderer.clippingPlanes=[plane]}
    reflected.projectionMatrix.copy(camera.projectionMatrix);
    reflected.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
    reflected.matrixWorldNeedsUpdate=true;
@@ -162,7 +169,7 @@ export function createGraphics(renderer, world, camera, mobile=false, ocean=fals
    const visible=device.visible;device.visible=false;
    renderer.setRenderTarget(mirror);
    renderer.render(world,reflected);
-   ground.visible=true;device.visible=visible;
+   ground.visible=true;device.visible=visible;renderer.clippingPlanes=clipping;
   }
   renderer.setRenderTarget(scene);renderer.render(world,camera);
   let source=scene;

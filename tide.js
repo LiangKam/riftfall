@@ -21,7 +21,7 @@ world.add(camera);camera.rotation.order='YXZ';
 const graphics=createGraphics(renderer,world,camera,mobile,true);
 const sea=await buildSea(world,renderer,graphics);
 const rig=createGauntlets(camera);
-const cast=createEncounters(world);
+const cast=createEncounters(world,sea.rust);
 const cube=new THREE.BoxGeometry();
 function box(position,size,mat){
  const object=new THREE.Mesh(cube,mat);
@@ -29,7 +29,7 @@ function box(position,size,mat){
  return object;
 }
 const lit=color=>new THREE.MeshBasicMaterial({color:new THREE.Color(color).multiplyScalar(5)});
-const white=lit(0xffeeaa),cyan=lit(0x24edff),hot=lit(0xff3c10);
+const white=lit(0xffb787),cyan=lit(0x84b9c8),hot=lit(0xf64915);
 
 const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.height=128;
 const paint=glowCanvas.getContext('2d'),gradient=paint.createRadialGradient(64,64,0,64,64,64);
@@ -81,6 +81,7 @@ let state='intro',stage='menu',age=0,clock=0,menuTime=0,storm=0,surge=0;
 let targets=[],links=[],site=0,done=[],ride=null,waypoint=null,checkpoint=null;
 let health=100,score=0,vertical=0,guard=0,guardCD=0,dashCD=0,dashTime=0,shock=0;
 let held=false,queued=false,cool=0,hand=0,hits=0,shots=0,notice=0,alertTime=0,bonus=0,hit=0,kill=0;
+let run=0,stepCycle=0,impact=0,flash=0;
 let nextBolt=0,nextWave=0,volley=0,footstep=0,retaliations=0;
 const isCombat=()=>['flock','mill','boss','exit'].includes(stage);
 const walking=()=>isCombat()||stage==='choose'||stage==='extract';
@@ -324,6 +325,7 @@ function land(index,retry=false){
  rot.set(site===3?.25:site?.24:.13,0,0);
  vertical=dashCD=dashTime=guard=guardCD=shock=cool=0;
  health=retry?100:Math.min(100,health+35);
+ impact=retry?0:1;
  transition(site?route[site]:'choose');
  targets=cast.enter(stage);
  if(site){
@@ -344,7 +346,7 @@ function reset(){
  }else{
   checkpoint=null;hits=shots=retaliations=score=0;done=[];site=0;
   pos.set(0,34,105);rot.set(-.18,0,0);
-  transition('drop');message('天门群岛　·　进入气流',2.4);audio.play('call');
+  transition('drop');audio.play('call');
  }
 }
 function grapple(){
@@ -457,10 +459,11 @@ function move(dt){
  const airborne=['drop','ride','exit','orbit'].includes(stage);
  const flightTime=stage==='drop'?5:ride?.duration||1;
  let sway=.003*Math.sin(clock*2);
- if(airborne)fly(dt);
+ if(airborne){fly(dt);run=0}
  else{
   const s=islands[site],offset=movement().applyAxisAngle(up,rot.y);
   const sprint=touch.input.sprint||keys.has('ShiftLeft')||keys.has('ShiftRight');
+  run=THREE.MathUtils.damp(run,sprint&&offset.lengthSq()>.34?1:0,7,dt);
   const motion=offset.multiplyScalar(dt*(sprint?9.3:5.85));
   if(dashTime>0)motion.copy(dashVector).multiplyScalar(dt*27);
   pos.add(motion);
@@ -470,17 +473,21 @@ function move(dt){
   }
   vertical-=20*dt;pos.y+=vertical*dt;
   if(pos.y<=s.y+1.65){
-   if(vertical<-4)audio.play('land');
+   if(vertical<-4){impact=.56;audio.play('land')}
    pos.y=s.y+1.65;vertical=0;
    footstep+=motion.length();
    if(footstep>1.84){footstep=0;audio.play('step')}
-   sway+=Math.sin(clock*10)*.007*clamp(motion.length()/dt*.15,0,1);
+   stepCycle+=motion.length()*1.7;
+   sway+=Math.sin(stepCycle*2)*.009*clamp(motion.length()/dt*.15,0,1);
   }
   rot.z=THREE.MathUtils.damp(rot.z,shock*.046*Math.sin(clock*54)+dashTime*.29,18,dt);
  }
  const portrait=clamp((1-camera.aspect)*1.9,0,1);
- camera.fov=72+portrait*30+dashTime*48+(stage==='orbit'?-10*smooth(age/4.4):airborne?Math.sin(pi*clamp(age/flightTime,0,1))*17:0);
+ impact=Math.max(0,impact-dt*2.45);
+ camera.fov=72+run*5+portrait*30+dashTime*48+(stage==='orbit'?-10*smooth(age/4.4):airborne?Math.sin(pi*clamp(age/flightTime,0,1))*17:0);
  camera.updateProjectionMatrix();camera.updateMatrixWorld();
+ rig.device.position.y=-.065*run-.072*Math.sin(impact*pi);
+ rig.device.rotation.z=.017*run*Math.sin(stepCycle);
  rig.update(clock,dt,Math.min(1,guard*3),airborne?1:0,sway,camera.aspect);
  if(stage==='ride'&&age<1.99)thread(getPos(rig.arms[0].orb),ride.hook,cyan,.026,.044);
 }
@@ -524,9 +531,11 @@ const protect=ui('touchDeck').querySelector('[data-pad=focus]');
 const pull=ui('touchDeck').querySelector('[data-pad=reload]');
 function hud(){
  ui('hud').classList.toggle('orbit',stage==='orbit');
+ ui('hud').classList.toggle('drop',stage==='drop');
+ if(stage==='drop')ui('location').style.opacity=smooth(age/.56)*(1-smooth((age-4.2)/.7));
  ui('hp').textContent=health;ui('life').style.width=health+'%';
  ui('score').textContent=String(score).padStart(5,'0');
- ui('wave').textContent=names[stage]+' · '+(isCombat()?available().length:done.length+'/2');
+ ui('wave').textContent=names[stage]+(stage==='exit'?'':isCombat()?' / '+available().length:'  '+done.length+'/2');
  ui('hud').classList.toggle('guard',guard>0);ui('hud').classList.toggle('critical',health<26);
  ui('ammo').textContent=guard>0?'反弹中':guardCD>0?'反弹 '+guardCD.toFixed(1):'反弹就绪';
  ui('ammo').style.setProperty('--power',(100-guardCD*100/2.15)+'%');
@@ -592,6 +601,11 @@ document.addEventListener('pointerlockchange',()=>{if(!touchMode&&!document.poin
 
 function update(dt){
  clock+=dt;age+=dt;
+ // 光先到达，隔着海峡的滚雷稍后传来。俯冲掠过头顶时另有近处的风压声。
+ const phase=clock%17.7;
+ flash=stage==='orbit'||stage==='exit'?0:Math.exp(-Math.pow((phase-6.45)/.255,2));
+ if(phase>=7.6&&phase-dt<7.6&&stage!=='exit'&&stage!=='orbit')audio.play('roll',.47);
+ if((stage==='drop'&&age>=2.16&&age-dt<2.16)||(stage==='boss'&&age%15>=11.12&&age%15-dt<11.12))audio.play('pass',-.42);
  dashCD=Math.max(0,dashCD-dt);dashTime=Math.max(0,dashTime-dt);
  shock=Math.max(0,shock-dt*1.93);guard=Math.max(0,guard-dt);guardCD=Math.max(0,guardCD-dt);
  cool-=dt;hit-=dt;kill-=dt;bonus-=dt;
@@ -660,7 +674,7 @@ function frame(now){
   const orbit=stage==='orbit';
   if(orbit)rig.device.visible=false;
   const warp=orbit?1-smooth(age/1.25):stage==='exit'?smooth((age-11.9)/1.2):0;
-  sea.update(state==='intro'?menuTime:clock,storm,surge,orbit?age+.001:0);
+  sea.update(state==='intro'?menuTime:clock,storm,surge,orbit?age+.001:0,pos,flash);
   graphics.draw(sea.water,rig.device,clock,warp);
  }
  requestAnimationFrame(frame);

@@ -27,6 +27,14 @@ export function createAudio(ocean=false){
    swell.frequency.value=.143;depth.gain.value=350;
    swell.connect(depth).connect(lowpass.frequency);swell.start();
   }
+  // 雨点和远处浪声各自变化，保留巨鳐低鸣的频段。
+  if(ocean)for(const side of [-1,1]){
+   const src=ctx.createBufferSource(),tone=ctx.createBiquadFilter(),pan=ctx.createStereoPanner(),mix=ctx.createGain();
+   src.buffer=noise;src.loop=true;src.playbackRate.value=1.1+.13*side;
+   tone.type='bandpass';tone.frequency.value=3580+side*770;tone.Q.value=.57;
+   mix.gain.value=.096;pan.pan.value=side*.73;
+   src.connect(tone).connect(mix).connect(pan).connect(ambient);src.start(0,side>0?.24:.78);
+  }
   for(const pitch of ocean?[55,82.45,110.2,164.8]:[38,57.25,76.4]){
    const oscillator=ctx.createOscillator(),amp=ctx.createGain();
    oscillator.frequency.value=pitch;amp.gain.value=.08;
@@ -65,6 +73,12 @@ export function createAudio(ocean=false){
      sound(176,40,.21,.55);sound(4750,280,.15,.36,'noise');sound(740,88,.095,.17,'triangle');
     }
     break;
+   case 'roll':
+    sound(170,38,1.8,.63,'noise');sound(85,34,2.3,.17);
+    sound(220,53,1.73,.36,'noise',.37);sound(91,47,1.48,.41,'noise',.85);break;
+   case 'pass':
+    sound(1850,92,1.24,.46,'noise');sound(141,37,1.15,.27);
+    sound(712,130,1.08,.25,'noise',.14);break;
    case 'call':
     for(const h of [1,2,3,4]){
      voice(62*h,104*h,1.35,.18/h,'sine',-.36);
@@ -92,6 +106,7 @@ export function createAudio(ocean=false){
    case 'damage':
     sound(126,38,.39,.48,'triangle');sound(840,71,.32,.48,'noise');break;
    case 'step':
+    if(ocean){sound(2250,420,.138,.127,'noise');sound(342,286,.16,.029,'sine',.036)}
     sound(111,53,.1,.15);sound(850,161,.17,.095,'noise');break;
    case 'land':
     sound(134,43,.22,.25);sound(1050,81,.26,.16,'noise');break;

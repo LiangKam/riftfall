@@ -424,11 +424,11 @@ export function createArchipelago(world, rock, mobile = false) {
   });
 
   const surface = new THREE.MeshStandardMaterial({
-    ...rock, vertexColors:true, roughness:.94, metalness:0, normalScale:new THREE.Vector2(.87,.87)
+    ...rock,color:0xced6d7, vertexColors:true, roughness:.94, metalness:0, normalScale:new THREE.Vector2(.87,.87)
   });
   stone.mesh(group,'Basalt',surface,true).receiveShadow = !mobile;
   green.mesh(group,'Headland scrub',new THREE.MeshBasicMaterial({
-    map:needles(),alphaTest:.38,vertexColors:true,side:THREE.DoubleSide
+    map:needles(),color:0x99909a,alphaTest:.38,vertexColors:true,side:THREE.DoubleSide
   }));
 
   // 水帘、浪花、雾团共用时间与噪声。保留深度测试，防止水雾穿透基地。
@@ -511,7 +511,7 @@ export function createArchipelago(world, rock, mobile = false) {
     vec3 water=mix(vec3(.014,.088,.096),vec3(.19,.41,.49),swell.r);
     vec3 backlit=mix(vec3(.54,.88,1.03),vec3(1.81,1.66,1.41),.65*thread.r+st.x*.23);
     vec3 col=mix(water,backlit,foam)+.47*pow(spray.g,5.)*aeration;
-    gl_FragColor=vec4(col,alpha);
+    gl_FragColor=vec4(col*.75,alpha*.86);
   `);
 
   const plumes = waterLayer(mist,'Spindrift',3,`
