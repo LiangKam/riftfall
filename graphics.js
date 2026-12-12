@@ -6,7 +6,7 @@ const vertexShader = `
 `;
 
 // 在半浮点缓冲里保留光源亮度，最后一次性完成曝光和色彩空间转换。
-export function createGraphics(renderer, world, camera, mobile=false) {
+export function createGraphics(renderer, world, camera, mobile=false, ocean=false) {
  const gl=renderer.getContext();
  const hdr=!!gl.getExtension('EXT_color_buffer_float');
  const type=hdr ? THREE.HalfFloatType : THREE.UnsignedByteType;
@@ -24,7 +24,7 @@ export function createGraphics(renderer, world, camera, mobile=false) {
  quad.frustumCulled=false;
  const ortho=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
  const uniforms={frame:{value:scene.texture},depthMap:{value:scene.depthTexture},invProjection:{value:camera.projectionMatrixInverse},
-  pose:{value:camera.matrixWorld},resolution:{value:screen},time:{value:0},isHdr:{value:hdr?1:0}};
+  pose:{value:camera.matrixWorld},resolution:{value:screen},time:{value:0},warp:{value:0},isHdr:{value:hdr?1:0}};
  const blurLevels=[2,4,8,16,32].map((factor,index)=>{
   const buffer=target();
   uniforms['blur'+index]={value:buffer.texture};
@@ -47,13 +47,13 @@ export function createGraphics(renderer, world, camera, mobile=false) {
     gl_FragColor=vec4(c*.25,1.);
    }`});
  const finish=new THREE.ShaderMaterial({vertexShader,uniforms,depthTest:false,depthWrite:false,
-  defines:{AO_STEPS:mobile?5:10,LIGHT_STEPS:mobile?12:24},
+  defines:{AO_STEPS:mobile?5:10,LIGHT_STEPS:mobile?12:24,OPEN_SEA:ocean?1:0},
   fragmentShader:`
    varying vec2 tex;
    uniform sampler2D frame,depthMap,blur0,blur1,blur2,blur3,blur4;
    uniform mat4 pose,invProjection;
    uniform vec2 resolution;
-   uniform float time,isHdr;
+   uniform float time,isHdr,warp;
    float rand(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}
    vec3 unproject(vec2 uv){
     vec4 v=invProjection*vec4(2.*uv-1.,2.*texture2D(depthMap,uv).x-1.,1.);
@@ -102,6 +102,7 @@ export function createGraphics(renderer, world, camera, mobile=false) {
     vec3 dir=normalize(delta);
     float noise=rand(gl_FragCoord.xy);
     vec3 c=texture2D(frame,tex).rgb*occlusion(view,noise);
+    #if OPEN_SEA == 0
     float haze=1.-exp(-min(dist,50.)*.0085);
     c=mix(c,vec3(.105,.233,.30),haze);
     if(dist>1.25){
@@ -109,9 +110,21 @@ export function createGraphics(renderer, world, camera, mobile=false) {
       float scatter=.0038+.021*pow(max(0.,dot(dir,normalize(vec3(-.48,1.,-.73)))),4.);
       c+=vec3(1.,.76,.45)*light*scatter;
     }
+    #else
+    float forward=pow(max(dot(dir,normalize(vec3(-.48,.18,-1.))),0.),18.);
+    float haze=(1.-exp(-min(dist,220.)*.003))*smoothstep(1.,3.,dist);
+    c+=vec3(1.,.59,.24)*forward*haze*.46;
+    if(warp>0.){
+     vec2 ray=ndc*vec2(resolution.x/resolution.y,1.);
+     float radius=length(ray);
+     float lane=floor(atan(ray.y,ray.x)*89.);
+     float streak=pow(fract(radius*.6+rand(vec2(lane,19.))-time*1.8),7.);
+     c+=warp*(vec3(.19,.76,1.)*radius*streak*2.6+vec3(1.6,2.4,2.8)*pow(warp,3.));
+    }
+    #endif
     vec3 glow=.075*texture2D(blur0,tex).rgb+.09*texture2D(blur1,tex).rgb+.12*texture2D(blur2,tex).rgb+
       .19*texture2D(blur3,tex).rgb+.22*texture2D(blur4,tex).rgb;
-    c+=glow*mix(.64,.70,isHdr);
+    c+=glow*mix(.64,.70,isHdr)*(OPEN_SEA==1?.61:1.);
     c*=1.-.23*dot(ndc,ndc);
     c=max(vec3(.001),c*vec3(.962,1.01,1.06)-vec3(.010,.008,.006));
     gl_FragColor=vec4(c,1.);
@@ -133,12 +146,13 @@ export function createGraphics(renderer, world, camera, mobile=false) {
   scene.setSize(screen.x,screen.y);
   mirror.setSize(Math.ceil(screen.x*.44),Math.ceil(screen.y*.44));
   for(const {factor,buffer} of blurLevels)buffer.setSize(Math.ceil(screen.x/factor),Math.ceil(screen.y/factor));
-  reflect=scale>.7;
+  reflect=scale>.7&&(!ocean||!mobile||scale>.9);
  }
- function draw(ground,device,time) {
+ function draw(ground,device,time,warp=0) {
   camera.updateMatrixWorld();
   uniforms.time.value=time;
-  if(reflect){
+  uniforms.warp.value=warp;
+  if(reflect&&ground.parent.visible){
    // 上下翻转两次，保持右手坐标系。镜头和倒影使用同一投影矩阵。
    reflected.matrix.copy(flip).multiply(camera.matrixWorld).multiply(flip);
    reflected.projectionMatrix.copy(camera.projectionMatrix);

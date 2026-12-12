@@ -9,7 +9,7 @@
     document.documentElement.classList.add('touch');
   }
 </script>
-<title>RIFTFALL / 裂隙行动</title>
+<title>RIFTFALL Ⅱ / 逆潮</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2307141c'/%3E%3Cpath d='M3 26L15 5H21L9 26M13 26L23 9L26 14L19 26M23 26L28 18L32 26' fill='%23ffb343'/%3E%3C/svg%3E">
 <style>
 :root {
@@ -560,20 +560,76 @@ body > canvas {position:fixed; width:100%;height:100%;touch-action:none}
  .touch .actions {gap:5px}
  .touch #go {width:calc(100% - 105px)}
 }
+
+#veil {
+ background:linear-gradient(90deg,#031420ed 0%,#031520bf 22%,#0a233500 65%),
+ linear-gradient(0deg,#02101bfa,#03162591 14%,transparent 42%);
+}
+#veil section {width:min(40vw,74vh);text-shadow:0 2px 6px #0005}
+#title {font-weight:900;letter-spacing:.36em;color:#fff}
+#brief {color:#f1f6f6; margin-block:2.5vh 4vh}
+.classic {display:inline-block; color:#d2e4eb; font:600 13px var(--mono),"Microsoft YaHei";letter-spacing:.13em;padding:13px 0;text-decoration:none}
+.classic:hover {color:var(--amber)}
+#record {font-size:11px;margin:1em 0 0}
+#nav {position:absolute;inset:0}
+.pin {position:absolute; transform:translate(-50%,-50%); pointer-events:none;display:grid;place-items:center;color:#afffff}
+.pin i {display:block;border:2px solid currentColor;width:19px;height:19px;transform:rotate(45deg);box-shadow:0 0 4px #0009,inset 0 0 8px #021e33}
+.pin span {white-space:nowrap;position:absolute;bottom:calc(100% + 13px);font:bold 13px var(--mono),"Microsoft YaHei";padding:5px 9px;background:#04141dba;border-bottom:1px solid currentColor;letter-spacing:.08em}
+.pin.hot {color:#ffb55b}
+.pin.hot i {width:12px;height:12px;border-width:1px}
+.pin.hot span {display:none}
+.pin[hidden] {display:none}
+.pin.out i {border:0;box-shadow:none;clip-path:polygon(0 0,100% 50%,0 100%,30% 50%);background:currentColor}
+.pin.chosen span {background:#acfffb;color:#071922;text-shadow:none}
+.pin.chosen i {box-shadow:0 0 12px #9ff}
+#hint,#alert {position:absolute;left:50%;transform:translateX(-50%);font-size:clamp(12px,1.1vw,17px);white-space:nowrap;letter-spacing:.08em}
+#hint {bottom:7%;padding:8px 15px;background:linear-gradient(90deg,#071d2a20,#031422b8 25% 75%,#071d2a20)}
+#alert {top:31%;color:#ffce79;text-shadow:0 1px 4px #240700,0 0 8px #200;font-weight:bold}
+#msg {top:8%}
+#boss {background:linear-gradient(90deg,transparent,#04121ebe,transparent);padding-top:4px}
+#hud.guard {box-shadow:inset 0 0 16vh #34fffd99}
+#bottom #ammo {font-size:clamp(20px,2.2vw,35px)}
+#ammo::after {background:linear-gradient(to right,var(--ice) var(--power,100%),#17293b var(--power,100%))}
+#touchDeck [data-pad="reload"].ready {background:#09666fe5;border:2px solid #a3fffa}
+#touchDeck [data-pad="focus"].cooling {color:#d4bea5}
+.touch #hint {bottom:calc(var(--safeB) + 3vh);font-size:11px;letter-spacing:.02em}
+.touch #alert {top:29%;font-size:12px}
+.touch #bottom #ammo {font-size:15px}
+.touch #veil section {width:51vw}
+.touch #brief {margin:1.6vh 0 2.7vh}
+.touch .classic {font-size:11px;padding:10px 0}
+.touch .pin span {font-size:11px;letter-spacing:0;padding:3px 6px}
+@media(orientation:portrait){
+ #veil {background:linear-gradient(0deg,#03111b 6%,#031820d9 35%,#0a223400 68%)}
+ #veil section,.touch #veil section {width:90vw}
+ .touch #hint {bottom:calc(27vh + var(--safeB));max-width:96%;font-size:12px}
+ .touch #alert {top:26%}
+ .touch #msg {top:calc(100px + var(--safeT))}
+ .touch #boss:not([hidden]) ~ #msg {top:calc(125px + var(--safeT))}
+}
+@media(max-height:450px) and (orientation:landscape){
+ .touch #veil {padding-bottom:calc(var(--safeB) + 11vh)}
+ .touch #record {display:none}
+ .touch .classic {padding:7px 0}
+ .touch #msg {font-size:11px}
+ .touch #hint {max-width:42vw;text-align:center;white-space:normal}
+}
+#hud.orbit > :not(#touchDeck), #hud.orbit #touchDeck > :not([data-pad=pause]) { display:none !important }
 </style>
 </head>
 <body>
 <div id="red"></div>
 <div id="hud">
   <div id="top"><span id="wave"></span><span id="score"></span></div>
+  <div id="nav"></div><div id="hint"></div><div id="alert"></div>
   <div id="cross"></div>
   <div id="bonus"></div>
   <div id="dash"><kbd>Q</kbd><span id="dashLabel">闪避就绪</span></div>
-  <div id="boss" hidden>主控核心 <span id="integrity"></span><div class="meter"><div id="bossLife"></div></div></div>
+  <div id="boss" hidden>噬光巨鳐 <span id="integrity"></span><div class="meter"><div id="bossLife"></div></div></div>
   <div id="msg"></div>
   <div id="bottom">
     <div class="suit">
-      <small><svg viewBox="0 0 20 22" aria-hidden="true"><path d="M10 0 20 4v8l-3 5-7 5-7-5-3-5V4Zm0 3L3 6v5l2 4 5 3.4 5-3.4 2-4V6Zm0 2 5 2v4l-1 2.5-4 2.6Z" fill-rule="evenodd"/></svg>SUIT / 装甲</small>
+      <small><svg viewBox="0 0 20 22" aria-hidden="true"><path d="M10 0 20 4v8l-3 5-7 5-7-5-3-5V4Zm0 3L3 6v5l2 4 5 3.4 5-3.4 2-4V6Zm0 2 5 2v4l-1 2.5-4 2.6Z" fill-rule="evenodd"/></svg>VITAL / 生命</small>
       <b id="hp"></b>
       <div class="meter"><div id="life"></div></div>
     </div>
@@ -587,224 +643,20 @@ body > canvas {position:fixed; width:100%;height:100%;touch-action:none}
       <i id="thumb"></i>
     </div>
     <div id="padGroup">
-      <button data-pad="focus" aria-pressed="false" aria-label="聚焦"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v7m0 8v7M1 12h7m8 0h7"/><circle cx="12" cy="12" r="1"/></svg><span>聚焦</span></button>
+      <button data-pad="focus" aria-pressed="false" aria-label="反弹"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v7m0 8v7M1 12h7m8 0h7"/><circle cx="12" cy="12" r="1"/></svg><span>反弹</span></button>
       <button data-pad="jump" aria-label="跳跃"><svg viewBox="0 0 24 24"><path d="M5 11l7-7 7 7m-7-6v12m-7 4h14"/></svg><span>跳跃</span></button>
       <button data-pad="dash" aria-label="闪避"><svg viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9-14 7 7-7 7" stroke-width="3"/></svg><span id="coolLabel">闪避</span></button>
-      <button data-pad="reload" aria-label="充能"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 7m2-13v6h-6M13 7l-4 6h6l-4 5"/></svg><span>充能</span></button>
-      <button data-pad="fire" aria-label="开火"><svg viewBox="0 0 32 32"><path d="M16 1v7m0 16v7M1 16h7m16 0h7"/><circle cx="16" cy="16" r="11"/><path d="M18 8l-8 10h5l-1 6 8-10h-5z" fill="currentColor" stroke="none"/></svg></button>
+      <button data-pad="reload" aria-label="牵引"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 7m2-13v6h-6M13 7l-4 6h6l-4 5"/></svg><span>牵引</span></button>
+      <button data-pad="fire" aria-label="施放"><svg viewBox="0 0 32 32"><path d="M16 1v7m0 16v7M1 16h7m16 0h7"/><circle cx="16" cy="16" r="11"/><path d="M18 8l-8 10h5l-1 6 8-10h-5z" fill="currentColor" stroke="none"/></svg></button>
     </div>
   </div>
 </div>
 
 <div id="veil">
-  <div class="hangar" aria-hidden="true">
-    <!-- 天窗散射光与远处管线，底层仍是大厅实时镜头。 -->
-    <svg class="hall" viewBox="0 0 1600 900" preserveAspectRatio="none">
-      <defs>
-        <linearGradient id="skylight" x1="0" y1="0" x2=".2" y2="1">
-          <stop stop-color="#daffff" stop-opacity=".65"/>
-          <stop offset="1" stop-color="#baf4ff" stop-opacity="0"/>
-        </linearGradient>
-        <radialGradient id="lamp">
-          <stop stop-color="#fff"/><stop offset=".08" stop-color="#e8ffff"/>
-          <stop offset=".24" stop-color="#95eaff" stop-opacity=".55"/>
-          <stop offset="1" stop-color="#59ceff" stop-opacity="0"/>
-        </radialGradient>
-        <g id="rig" fill="#07151d">
-          <path d="M0 0h72v745H0zM-25 62H0v34h-25zm16 372H0v155h-9zM85 0h4v455h-4zM96 0h19v700H96z"/>
-          <path d="M6 165h7v154H6zM6 336h7v34H6z" fill="#d1ffff"/>
-        </g>
-      </defs>
-      <g opacity=".64">
-        <use href="#rig" x="1510"/>
-        <use href="#rig" transform="translate(1390 120) scale(.48 .78)"/>
-        <use href="#rig" transform="translate(811 130) scale(.36 .73)" opacity=".52"/>
-        <path fill="#13252d" d="M500 0h780L600 180zM1600 0v99l-460 81 381-180z"/>
-        <path fill="none" stroke="#07141c" stroke-width="8" d="M1090-10q110 254 522 28M1413-40q-113 145-490 169M857-42q12 337-482 250"/>
-        <path fill="none" stroke="#051722" stroke-width="3" d="M1050-10q190 330 560 32M1519-40q-113 148-577 179M850-42q-56 359-552 261"/>
-      </g>
-      <g fill="url(#skylight)">
-        <path d="M1080 0h402L690 730H15z" opacity=".45"/>
-        <path d="M1180 0h68L450 584H221zM1398 0h42L702 734H561z" opacity=".46"/>
-        <path d="M1250 0h121L646 626H391z" opacity=".25"/>
-      </g>
-      <ellipse cx="1210" cy="40" rx="480" ry="380" fill="url(#lamp)" opacity=".5"/>
-      <ellipse cx="840" cy="345" rx="260" ry="320" fill="url(#lamp)" opacity=".34"/>
-      <ellipse cx="1520" cy="310" rx="120" ry="130" fill="url(#lamp)" opacity=".54"/>
-    </svg>
-
-    <!-- 巡航核心的六组装甲使用同一轮廓，按光照方向分别着色。 -->
-    <svg class="core" viewBox="-320 -320 640 640">
-      <defs>
-        <linearGradient id="titanium" x1=".25" y1="0" x2=".72" y2="1">
-          <stop stop-color="#cde2e4"/><stop offset=".06" stop-color="#84999f"/>
-          <stop offset=".19" stop-color="#405561"/><stop offset=".46" stop-color="#14232b"/>
-          <stop offset=".8" stop-color="#070d13"/><stop offset="1" stop-color="#2f3941"/>
-        </linearGradient>
-        <linearGradient id="edge" x2=".25" y2="1">
-          <stop stop-color="#e7fbff"/><stop offset=".17" stop-color="#91a6b2"/>
-          <stop offset=".37" stop-color="#172831"/><stop offset=".7" stop-color="#151920"/>
-          <stop offset=".92" stop-color="#5e6b72"/><stop offset="1" stop-color="#24333d"/>
-        </linearGradient>
-        <linearGradient id="shell" x2=".63" y2=".85">
-          <stop stop-color="#ebfaff"/><stop offset=".055" stop-color="#758c94"/>
-          <stop offset=".25" stop-color="#415461"/><stop offset=".5" stop-color="#182933"/>
-          <stop offset=".84" stop-color="#0a1319"/><stop offset="1" stop-color="#26313a"/>
-        </linearGradient>
-        <radialGradient id="barrel" cx=".4" cy=".3" r=".7">
-          <stop stop-color="#7b929b"/><stop offset=".6" stop-color="#25313a"/>
-          <stop offset=".92" stop-color="#060b10"/><stop offset="1" stop-color="#26343a"/>
-        </radialGradient>
-        <linearGradient id="plate" x1="0" y1="0" x2=".88" y2=".5">
-          <stop stop-color="#fff" stop-opacity=".22"/><stop offset=".2" stop-color="#b4cdd4" stop-opacity=".08"/>
-          <stop offset=".57" stop-color="#233642" stop-opacity=".3"/><stop offset="1" stop-color="#03070a" stop-opacity=".62"/>
-        </linearGradient>
-        <radialGradient id="heat">
-          <stop stop-color="#ffa638"/><stop offset=".14" stop-color="#ff3e0b" stop-opacity=".95"/>
-          <stop offset=".4" stop-color="#ff2100" stop-opacity=".54"/>
-          <stop offset=".72" stop-color="#ff2200" stop-opacity=".13"/>
-          <stop offset="1" stop-color="#ff3300" stop-opacity="0"/>
-        </radialGradient>
-        <radialGradient id="lens" cx=".42" cy=".45" r=".55">
-          <stop stop-color="#fff"/><stop offset=".26" stop-color="#fffcd3"/>
-          <stop offset=".39" stop-color="#ffad37"/><stop offset=".53" stop-color="#ff3a06"/>
-          <stop offset=".74" stop-color="#be1002"/><stop offset=".87" stop-color="#480901"/>
-          <stop offset="1" stop-color="#ff470a"/>
-        </radialGradient>
-        <filter id="bloom" x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur stdDeviation="6"/>
-        </filter>
-        <pattern id="wear" patternUnits="userSpaceOnUse" width="496" height="496">
-          <image href="rusty_metal_02.jpg" width="496" height="496" preserveAspectRatio="xMidYMid slice"/>
-        </pattern>
-        <g id="bolt">
-          <circle r="5.4" fill="#77919c" opacity=".58"/>
-          <circle r="5" cy="-.8" fill="#02070b"/>
-          <path d="M-3-1l1-2h3l2 2-1 3h-4z" fill="url(#edge)"/>
-          <path d="M-2 1l4-3" stroke="#02070b"/>
-        </g>
-        <path id="case" d="M-86-216l19-32 63-14 69 9 22 30-1 38-26 17-59 14-60-13-27-17z"/>
-        <g id="housing">
-          <use href="#case" fill="#030a10" stroke="#03090e" stroke-width="9"/>
-          <use href="#case" fill="currentColor" stroke="#a4bec9" stroke-opacity=".46" stroke-width="2"/>
-          <use href="#case" fill="url(#plate)"/>
-          <use href="#case" fill="url(#wear)" opacity=".56" style="mix-blend-mode:soft-light"/>
-          <path d="M-86-216l19-32 63-14 69 9 22 30-27-22-63-9-58 13z" fill="#d3e8ed" opacity=".27"/>
-          <path d="M-85-214l19-27 3 44 18 25-14-4-26-13z" fill="#cde4ec" opacity=".12"/>
-          <path d="M85-223l-20-25-4 52-12 22 14-3 21-14z" fill="#020508" opacity=".66"/>
-          <path d="M-80-183l22 15 59 14 59-14 20-14-29 4-51 12-52-11z" fill="#070c10"/>
-          <path d="M-70-233l11 31 12 9m117-43-10 34-12 8M-46-249v30l7 6h76l8-6v-28" fill="none" stroke="#03080d" stroke-width="2" opacity=".72"/>
-          <path d="M-45-219l6 7h76l8-6" fill="none" stroke="#bed9e0" stroke-opacity=".39"/>
-          <path d="M-35-186l8 9 28 6 26-6 8-9z" fill="#04090d"/>
-          <path d="M-26-183l26 6 27-6" fill="none" stroke="#ff4718" stroke-width="7" filter="url(#bloom)"/>
-          <path d="M-26-183l26 6 27-6" fill="none" stroke="#ff7847" stroke-width="2.5"/>
-          <use href="#bolt" x="-52" y="-191"/><use href="#bolt" x="53" y="-192"/>
-          <use href="#bolt" x="-56" y="-235"/><use href="#bolt" x="55" y="-236"/>
-        </g>
-        <g id="rib">
-          <path d="M-50-202h100l-14 44-21 32h-30l-21-32z" fill="#070d14" stroke="#465058" stroke-width="2"/>
-          <path d="M-42-197h84l-16 43-15 18h-23l-15-18z" fill="url(#shell)"/>
-          <path d="M-32-190h65l-9 23h-48z" fill="#01070b"/>
-          <path d="M-29-186h58m-56 5h54m-52 5h50m-49 5h48" stroke="#3c535c" stroke-width="2"/>
-          <use href="#bolt" y="-149"/>
-        </g>
-        <g id="collar">
-          <circle r="219" fill="#03090d" stroke="url(#edge)" stroke-width="7"/>
-          <circle r="208" fill="none" stroke="#52616a" stroke-width="11" stroke-dasharray="3 5"/>
-          <circle r="199" fill="url(#barrel)" stroke="#0a0e10" stroke-width="8"/>
-          <circle r="192" fill="none" stroke="url(#edge)" stroke-width="6"/>
-        </g>
-        <g id="ribs">
-          <use href="#rib"/><use href="#rib" transform="rotate(60)"/><use href="#rib" transform="rotate(120)"/>
-          <use href="#rib" transform="rotate(180)"/><use href="#rib" transform="rotate(240)"/><use href="#rib" transform="rotate(300)"/>
-        </g>
-        <g id="panels">
-          <use href="#housing" color="#627884"/>
-          <use href="#housing" color="#36454d" transform="rotate(60)"/>
-          <use href="#housing" color="#18242c" transform="rotate(120)"/>
-          <use href="#housing" color="#11202a" transform="rotate(180)"/>
-          <use href="#housing" color="#2a3942" transform="rotate(240)"/>
-          <use href="#housing" color="#506570" transform="rotate(300)"/>
-        </g>
-        <g id="vent">
-          <path d="M-36-239h72l-4 14h-64z" fill="#040a0d"/>
-          <path d="M-32-235h63m-62 5h61" stroke="#57656d" stroke-width="2"/>
-        </g>
-      </defs>
-      <g transform="translate(-32 9) rotate(-21) scale(.84 1)">
-        <!-- 后段套筒与前部透镜错位，表现机体纵深。 -->
-        <g transform="translate(89 0)">
-          <use href="#collar"/>
-          <use href="#panels"/>
-        </g>
-        <use href="#collar" x="68"/>
-        <circle cx="54" r="223" fill="#080e13" stroke="url(#titanium)" stroke-width="26"/>
-        <circle cx="54" r="225" stroke="#0d131a" stroke-width="5" fill="none"/>
-        <circle cx="36" r="238" stroke="#ff3d0a" stroke-width="13" fill="none" filter="url(#bloom)"/>
-        <circle cx="36" r="238" stroke="#ff6026" stroke-width="5" fill="none"/>
-        <circle cx="36" r="238" stroke="#ffdd99" stroke-width="1.6" fill="none"/>
-        <circle cx="16" r="229" stroke="url(#titanium)" stroke-width="16" fill="#03080d"/>
-        <use href="#collar"/>
-        <use href="#ribs" transform="rotate(30)"/>
-        <circle r="224" fill="none" stroke="#03070a" stroke-width="24"/>
-        <circle r="224" fill="none" stroke="#ff3c00" stroke-width="14" filter="url(#bloom)"/>
-        <circle r="224" fill="none" stroke="#ff4711" stroke-width="10"/>
-        <circle r="224" fill="none" stroke="#ffda97" stroke-width="4"/>
-        <circle r="224" fill="none" stroke="#fff5db" stroke-width="1.5"/>
-        <circle r="207" fill="none" stroke="url(#edge)" stroke-width="5"/>
-        <use href="#panels"/>
-        <use href="#vent" transform="rotate(60)"/><use href="#vent" transform="rotate(180)"/>
-        <use href="#vent" transform="rotate(300)"/>
-        <g fill="#e3e6dd" opacity=".76">
-          <text x="-18" y="-221" font-family="Impact, sans-serif" font-size="32" letter-spacing="2">07</text>
-          <path d="M-35-240h10v3h-10zm0 6h10v2h-10zm0 5h10v2h-10zM24-240h10v3H24zm0 6h10v2H24zm0 5h10v2H24z"/>
-          <path d="M-35-240h9l8 17h-9zm15 0h9l8 17h-9zm15 0h9l8 17H3zm15 0h9l8 17h-9z" fill="#ffad36" transform="rotate(240)"/>
-        </g>
-        <g transform="translate(-12 0)">
-          <circle r="142" fill="url(#titanium)" stroke="#04090c" stroke-width="7"/>
-          <circle r="137" fill="url(#wear)" opacity=".5" style="mix-blend-mode:soft-light"/>
-          <circle r="132" fill="none" stroke="#050a0e" stroke-width="14" stroke-dasharray="43 3"/>
-          <circle r="132" fill="none" stroke="url(#edge)" stroke-width="12" stroke-dasharray="2 4"/>
-          <circle r="119" fill="#04070b" stroke="url(#edge)" stroke-width="6"/>
-          <circle r="111" fill="none" stroke="#862209" stroke-width="4"/>
-          <circle r="110" fill="none" stroke="#ff5623" stroke-width="7" stroke-dasharray="71 44" filter="url(#bloom)"/>
-          <circle r="110" fill="none" stroke="#ffbd70" stroke-width="3" stroke-dasharray="71 44"/>
-          <circle r="101" fill="url(#shell)" stroke="#03070c" stroke-width="2"/>
-          <circle r="92" fill="none" stroke="#03070c" stroke-width="13" stroke-dasharray="1.8 14.26"/>
-          <circle r="83" fill="#03070c" stroke="url(#edge)" stroke-width="4"/>
-          <circle r="76" fill="url(#lens)"/>
-          <circle r="69" fill="none" stroke="#ff824b" stroke-width="2" stroke-dasharray="3 6" opacity=".84"/>
-          <circle r="58" fill="none" stroke="#ff3102" stroke-width="7" stroke-dasharray="2 3"/>
-          <circle r="42" fill="none" stroke="#ffbd52" stroke-width="1.5"/>
-          <path d="M-65-4a66 66 0 0 1 102-52L24-23a51 51 0 0 0-89 19" fill="#ffe7c3" opacity=".24"/>
-        </g>
-      </g>
-      <g class="flare" transform="translate(-49 7)" style="mix-blend-mode:screen">
-        <circle r="218" fill="url(#heat)" opacity=".63"/>
-        <ellipse rx="320" ry="15" fill="url(#heat)"/>
-        <ellipse rx="440" ry="2.6" fill="url(#heat)"/>
-        <ellipse rx="160" ry=".75" fill="#ffc864" opacity=".6"/>
-      </g>
-    </svg>
-    <svg class="sparks" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
-      <g fill="url(#heat)">
-        <circle cx="725" cy="541" r="16"/><circle cx="565" cy="735" r="24"/>
-        <circle cx="862" cy="694" r="9"/><circle cx="912" cy="568" r="24"/>
-        <circle cx="1379" cy="682" r="14"/><circle cx="1510" cy="496" r="30"/>
-        <circle cx="1069" cy="738" r="20"/><circle cx="1426" cy="114" r="9"/>
-      </g>
-      <g stroke="#ffb161" stroke-linecap="round">
-        <path d="M665 571l5-3m52-25 6-4m63 75 3-2m22-71 5-4m24 126 6-4m10 30 4-3m18-58 3-2m28-63 9-6m62 55 4-2m-49 84 5-3m162-25 4-3m271 18 5-5m-33-39 2-2m171-154 9-7m-92-376 3-5m-523 90 3-2m25-82 3-2" stroke-width="2"/>
-        <path d="M555 742l21-15m486 18 13-12m415-101 17-16" stroke-width="4" opacity=".7" style="filter:blur(2px)"/>
-      </g>
-    </svg>
-    <div class="grain"></div>
-  </div>
-
   <section>
     <small class="sector">
       <svg aria-hidden="true" viewBox="0 0 44 32"><path d="M0 31 19 0h8L8 31zm13 0L29 5l4 7-12 19zm12 0 10-16 9 16z"/></svg>
-      SECTOR 07<span>CONTAINMENT</span>
+      TIDEBREAK<span>CHAPTER　02</span>
     </small>
     <h1>RIFTFALL
       <!-- 保留可读标题，字标用矢量轮廓避免依赖本机字体。 -->
@@ -825,12 +677,12 @@ body > canvas {position:fixed; width:100%;height:100%;touch-action:none}
         </defs>
         <g transform="translate(21 0) skewX(-10) scale(.965 1)">
           <use href="#wordmark" fill="url(#type-metal)"/>
-          <use href="#wordmark" fill="url(#wear)" opacity=".48" style="mix-blend-mode:soft-light"/>
+
         </g>
       </svg>
     </h1>
-    <h2 id="title">裂隙行动<i>　/　</i><span>冷却大厅</span></h2>
-    <p id="brief">清除三波失控的巡航核心。<span>红圈收紧时，横移或躲到掩体后。</span></p>
+    <h2 id="title">逆潮<i>　/　</i><span>天门群岛</span></h2>
+    <p id="brief">从云端跃下，夺回两座潮塔。<span>解开巨鳐的束缚，骑上它穿越天门。</span></p>
     <div class="actions">
       <button id="go" disabled>正在加载</button>
       <button id="settings" title="设置" aria-label="设置">
@@ -840,12 +692,12 @@ body > canvas {position:fixed; width:100%;height:100%;touch-action:none}
         <svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
       </button>
     </div>
-    <p id="record"></p>
+    <p id="record"></p><a class="classic" href="classic.html">Ⅰ　冷却大厅　↗</a>
   </section>
 
   <div class="gestureGuide">
     <span><b>左侧</b>滑动移动，推满冲刺</span>
-    <span><b>右侧</b>滑动瞄准，按住开火可拖动</span>
+    <span><b>右侧</b>滑动瞄准，按住星流拖动</span>
   </div>
   <p class="controls">
     <span><kbd>WASD</kbd>移动</span>
@@ -853,9 +705,9 @@ body > canvas {position:fixed; width:100%;height:100%;touch-action:none}
     <span><kbd>空格</kbd>跳跃</span>
     <span><kbd>Q</kbd>闪避</span>
     <span><svg class="mouse" viewBox="0 0 20 28" role="img" aria-label="鼠标"><rect x="1" y="1" width="18" height="26" rx="9"/><path d="M8.6 5h2.8v7H8.6z"/></svg>瞄准</span>
-    <span><svg class="mouse" viewBox="0 0 20 28" role="img" aria-label="左键"><rect x="1" y="1" width="18" height="26" rx="9"/><path d="M3 12V9a7 7 0 0 1 6-6v9z"/></svg>发射</span>
-    <span><svg class="mouse" viewBox="0 0 20 28" role="img" aria-label="右键"><rect x="1" y="1" width="18" height="26" rx="9"/><path d="M17 12V9a7 7 0 0 0-6-6v9z"/></svg>聚焦</span>
-    <span><kbd>R</kbd>充能</span>
+    <span><svg class="mouse" viewBox="0 0 20 28" role="img" aria-label="左键"><rect x="1" y="1" width="18" height="26" rx="9"/><path d="M3 12V9a7 7 0 0 1 6-6v9z"/></svg>星流</span>
+    <span><svg class="mouse" viewBox="0 0 20 28" role="img" aria-label="右键"><rect x="1" y="1" width="18" height="26" rx="9"/><path d="M17 12V9a7 7 0 0 0-6-6v9z"/></svg>反弹</span>
+    <span><kbd>E</kbd>牵引</span>
     <span><kbd>Esc</kbd>暂停</span>
   </p>
 </div>
@@ -867,7 +719,7 @@ body > canvas {position:fixed; width:100%;height:100%;touch-action:none}
   <small>设置自动保存在本机</small>
 </dialog>
 <script type="module">
-import('./game.js').catch(error=>{
+import('./tide.js').catch(error=>{
   console.error(error);
   document.getElementById('brief').textContent=location.protocol==='file:'&&location.pathname.endsWith('index.html')?'请双击 RIFTFALL.html 启动离线游戏。':'载入失败，请确认浏览器已启用 WebGL 2，再刷新页面。';
   document.getElementById('go').textContent='无法载入';

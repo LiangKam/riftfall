@@ -1,5 +1,5 @@
-// 只在玩家首次点击后创建音频图。短促的早期回声模拟金属大厅。
-export function createAudio(){
+// 只在玩家首次点击后创建音频图。海峡的回音比大厅更远，风声随呼吸起伏。
+export function createAudio(ocean=false){
  let ctx,master,inlet,noise,ambient,level=.6;
  function start(){
   if(!window.AudioContext)return;
@@ -11,7 +11,7 @@ export function createAudio(){
   comp.threshold.value=-14;comp.ratio.value=5;
   inlet.connect(comp).connect(master).connect(ctx.destination);
   const echo=ctx.createDelay(),feedback=ctx.createGain(),damp=ctx.createBiquadFilter();
-  echo.delayTime.value=.137;feedback.gain.value=.22;damp.frequency.value=2100;
+  echo.delayTime.value=ocean?.31:.137;feedback.gain.value=ocean?.16:.22;damp.frequency.value=2100;
   inlet.connect(echo).connect(damp).connect(feedback);
   feedback.connect(comp);feedback.connect(echo);
   noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);
@@ -21,7 +21,13 @@ export function createAudio(){
   const airflow=ctx.createBufferSource(),lowpass=ctx.createBiquadFilter();
   lowpass.frequency.value=270;airflow.buffer=noise;airflow.loop=true;
   airflow.connect(lowpass).connect(ambient);airflow.start();
-  for(const pitch of [38,57.25,76.4]){
+  if(ocean){
+   lowpass.frequency.value=655;
+   const swell=ctx.createOscillator(),depth=ctx.createGain();
+   swell.frequency.value=.143;depth.gain.value=350;
+   swell.connect(depth).connect(lowpass.frequency);swell.start();
+  }
+  for(const pitch of ocean?[55,82.45,110.2,164.8]:[38,57.25,76.4]){
    const oscillator=ctx.createOscillator(),amp=ctx.createGain();
    oscillator.frequency.value=pitch;amp.gain.value=.08;
    oscillator.connect(amp).connect(ambient);oscillator.start();
@@ -52,7 +58,29 @@ export function createAudio(){
   const sound=(a,b,t,v,wave='sine',lag=0)=>voice(a*pitch,b*pitch,t,v,wave,pan,lag);
   switch(event){
    case 'fire':
-    sound(176,40,.21,.55);sound(4750,280,.15,.36,'noise');sound(740,88,.095,.17,'triangle');break;
+    if(ocean){
+     sound(249,61,.24,.35);sound(2920,418,.19,.22,'noise');
+     sound(pan>0?986:659,191,.21,.14,'triangle');
+    }else{
+     sound(176,40,.21,.55);sound(4750,280,.15,.36,'noise');sound(740,88,.095,.17,'triangle');
+    }
+    break;
+   case 'call':
+    for(const h of [1,2,3,4]){
+     voice(62*h,104*h,1.35,.18/h,'sine',-.36);
+     voice(104*h,52*h,2.86,.23/h,'sine',.28,.75);
+    }
+    sound(585,119,1.91,.26,'noise');break;
+   case 'glide':
+    sound(152,635,2,.45,'noise');sound(2025,191,1.74,.32,'noise',.46);
+    sound(165,660,1.76,.073,'sine');break;
+   case 'gate':
+    sound(148,3300,1.55,.6,'noise');sound(165,1360,1.38,.18);break;
+   case 'horizon':
+    [55,110,164.81,220,277.18,329.63,493.88].forEach((note,i)=>{
+     voice(note,note,4.8,.135,'sine',(i%2?1:-1)*.53,.15*i);
+    });
+    sound(1650,64,1.86,.67,'noise');break;
    case 'impact':
     sound(1510,840,.065,.12);sound(8100,2360,.09,.09,'noise');break;
    case 'break':
