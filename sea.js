@@ -16,18 +16,24 @@ const glow=(hex,power)=>new T.MeshBasicMaterial({color:new T.Color(hex).multiply
 export async function buildSea(scene,renderer,gfx){
  const world=new T.Group();scene.add(world);
  const loader=new T.TextureLoader();
+ // 网页首屏仅等待小纹理。电脑进入菜单后后台换上高精度资源，慢网也可以先玩。
+ const stream=!gfx.mobile&&location.protocol!=='file:';
+ const compact=gfx.mobile||stream;
+ const upgrades=[];
  const tex=async(file,color=false)=>{
-  const t=await loader.loadAsync(file+(gfx.mobile?'-small.webp':'.jpg'));
+  const t=await loader.loadAsync(file+(compact?'-small.webp':'.jpg'));
   t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=gfx.mobile?2:6;
+  if(stream)upgrades.push([file,t]);
   if(color)t.colorSpace=T.SRGBColorSpace;
   return t;
  };
- const [sky,map,normalMap,roughnessMap,rust,stone,stoneNormal,detail,coast]=await Promise.all([
-  new RGBELoader().loadAsync(gfx.mobile?'overcast_soil_puresky_1k.hdr':'overcast_soil_puresky_2k.hdr'),tex('rock_face_03_diff_1k',true),
+ const [sky,map,normalMap,roughnessMap,rust,stone,stoneNormal,loadedDetail,coast]=await Promise.all([
+  new RGBELoader().loadAsync(compact?'overcast_soil_puresky_1k.hdr':'overcast_soil_puresky_2k.hdr'),tex('rock_face_03_diff_1k',true),
   tex('rock_face_03_nor_gl_1k'),tex('rock_face_03_arm_1k'),tex('rusty_metal_02',true),
-  tex('concrete_floor_02',true),tex('concrete_floor_02_nor_gl_1k'),gfx.mobile?null:detailMaps(),buildCoast(world,gfx.mobile)
+  tex('concrete_floor_02',true),tex('concrete_floor_02_nor_gl_1k'),compact?null:detailMaps(),buildCoast(world,gfx.mobile,stream)
  ]);
  const rock={map,normalMap,roughnessMap};
+ const detail=stream?{map:map.clone(),normalMap:normalMap.clone(),roughnessMap:roughnessMap.clone()}:loadedDetail;
  sky.mapping=T.EquirectangularReflectionMapping;
  sky.wrapS=T.RepeatWrapping;
  scene.environment=sky;scene.environmentIntensity=.54;
@@ -304,5 +310,21 @@ export async function buildSea(scene,renderer,gfx){
   }
   birds.instanceMatrix.needsUpdate=true;
  }
- return {water,update,arch,rust};
+ async function enrich(){
+  if(!stream)return;
+  // 单项增强失败时继续保留已渲染的低分辨率版本。替换时保持原材质和 UV 不变。
+  function refresh(base,fine){
+   base.dispose();base.source=fine.source;base.needsUpdate=true;
+  }
+  await Promise.allSettled([
+   coast.enrich(),
+   detailMaps().then(full=>{for(const key of Object.keys(detail))refresh(detail[key],full[key])}),
+   new RGBELoader().loadAsync('overcast_soil_puresky_2k.hdr').then(full=>{
+    full.mapping=T.EquirectangularReflectionMapping;full.wrapS=T.RepeatWrapping;
+    scene.environment=uniforms.sky.value=full;sky.dispose();
+   }),
+   ...upgrades.map(async([file,base])=>refresh(base,await loader.loadAsync(file+'.jpg')))
+  ]);
+ }
+ return {water,update,arch,rust,enrich};
 }

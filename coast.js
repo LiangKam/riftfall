@@ -37,9 +37,9 @@ async function maps(prefix,mobile,tile=false){
  return {map,normalMap,roughnessMap};
 }
 export function detailMaps(){return maps('stone-near',false,true)}
-async function scan(kind,mobile){
+async function scan(kind,mobile,stream){
  const [far,near,tex]=await Promise.all([
-  loadMesh(kind+'-far'),mobile?null:loadMesh(kind+'-near'),maps(kind+(mobile?'-far':'-near'),mobile)
+  loadMesh(kind+'-far'),mobile||stream?null:loadMesh(kind+'-near'),maps(kind+(mobile||stream?'-far':'-near'),mobile)
  ]);
  const mat=new T.MeshStandardMaterial({
   ...tex,color:kind==='reef'?0xb7c4c2:0xbfc6ca,roughness:.88,metalness:0,
@@ -55,10 +55,17 @@ async function scan(kind,mobile){
    diffuseColor.rgb*=mix(vec3(.88,.93,.97),vec3(.28,.37,.39),wet);
   `).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,.23,wet);');
  };
- return {far,near,mat};
+ const model={far,near,mat};
+ model.enrich=async()=>{
+  const [dense,full]=await Promise.all([loadMesh(kind+'-near'),maps(kind+'-near',false)]);
+  model.near=dense;
+  Object.assign(mat,full,{aoMap:full.roughnessMap});
+  for(const t of Object.values(tex))t.dispose();
+ };
+ return model;
 }
-export async function buildCoast(world,mobile){
- const [reef,bluff]=await Promise.all([scan('reef',mobile),scan('bluff',mobile)]);
+export async function buildCoast(world,mobile,stream){
+ const [reef,bluff]=await Promise.all([scan('reef',mobile,stream),scan('bluff',mobile,stream)]);
  const pieces=[];
  function put(model,x,y,z,w,h,d,turn,lean=0){
   const {geo,size}=model.far;
@@ -82,7 +89,7 @@ export async function buildCoast(world,mobile){
   [-21,-1.86,-60,23,9,16,.63,.07]
  ];
  for(const row of outcrops)put(reef,...row);
- return {update(pos){
+ return {enrich:()=>Promise.allSettled([reef.enrich(),bluff.enrich()]),update(pos){
   for(const part of pieces){
    const {obj,model,reach}=part;
    const d=pos.distanceToSquared(obj.position);

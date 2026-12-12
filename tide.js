@@ -19,7 +19,11 @@ const world=new THREE.Scene(), camera=new THREE.PerspectiveCamera(70,1,.04,950);
 world.add(camera);camera.rotation.order='YXZ';
 
 const graphics=createGraphics(renderer,world,camera,mobile,true);
+THREE.DefaultLoadingManager.onProgress=(_,done,total)=>{
+ if(ui('go').disabled)ui('go').textContent='载入海峡　'+Math.round(100*done/total)+'%';
+};
 const sea=await buildSea(world,renderer,graphics);
+THREE.DefaultLoadingManager.onProgress=undefined;
 const rig=createGauntlets(camera);
 const cast=createEncounters(world,sea.rust,mobile);
 // 爆裂碎屑和发射轨迹共用两组实例缓冲，战斗中不为每个火花创建绘制调用。
@@ -753,3 +757,4 @@ addEventListener('mousemove',event=>{
 
 requestAnimationFrame(frame);
 ui('go').disabled=false;ui('go').textContent='跃入海峡　→';
+sea.enrich();
