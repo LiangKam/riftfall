@@ -762,21 +762,24 @@ body > canvas {position:fixed; width:100%;height:100%;touch-action:none}
 <dialog id="preferences">
   <header><h3>行动设置</h3><button id="dismiss" aria-label="关闭设置">×</button></header>
   <label><span id="sensLabel">瞄准灵敏度</span><input type="range" min="25" max="220" value="100" step="5" id="sens"><output id="sensValue"></output></label>
-  <label>音效音量<input type="range" min="0" max="100" value="60" step="5" id="volume"><output id="volumeValue"></output></label>
-  <label>画面质量<select id="quality"><option value="1">高 · 动态倒影</option><option value="0.83">均衡 · 动态倒影</option><option value="0.65">流畅 · 关闭倒影</option></select></label>
+  <label>主音量<input type="range" min="0" max="100" value="60" step="5" id="volume"><output id="volumeValue"></output></label>
+  <label>配乐音量<input type="range" min="0" max="100" value="50" step="5" id="music"><output id="musicValue"></output></label>
+  <label>画面质量<select id="quality"><option value="1">高 · 动态倒影</option><option value="0.83">均衡</option><option value="0.65">流畅 · 手机自动调节</option></select></label>
   <small>设置自动保存在本机</small>
 </dialog>
 <!-- 让回访玩家同时切换渲染器、关卡与交互脚本，避免混用上一版缓存。 -->
 <script type="importmap">
 {"imports":{
-  "./tide.js":"./tide.js?v=storm1",
-  "./sea.js":"./sea.js?v=storm1",
-  "./gauntlets.js":"./gauntlets.js?v=storm1",
-  "./graphics.js":"./graphics.js?v=storm1",
-  "./audio.js":"./audio.js?v=storm1",
-  "./encounters.js":"./encounters.js?v=storm1",
-  "./leviathan.js":"./leviathan.js?v=storm1",
-  "./archipelago.js":"./archipelago.js?v=storm1"
+  "./tide.js":"./tide.js?v=coast2",
+  "./sea.js":"./sea.js?v=coast2",
+  "./coast.js":"./coast.js?v=coast2",
+  "./gauntlets.js":"./gauntlets.js?v=coast2",
+  "./graphics.js":"./graphics.js?v=coast2",
+  "./clips.js":"./clips.js?v=coast2",
+  "./soundscape.js":"./soundscape.js?v=coast2",
+  "./encounters.js":"./encounters.js?v=coast2",
+  "./leviathan.js":"./leviathan.js?v=coast2",
+  "./archipelago.js":"./archipelago.js?v=coast2"
 }}
 </script>
 <script type="module">

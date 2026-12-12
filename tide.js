@@ -1,6 +1,6 @@
 import * as THREE from './three.module.js';
 import {createGraphics} from './graphics.js';
-import {createAudio} from './audio.js';
+import {createSoundscape} from './soundscape.js';
 import {bindTouch} from './touch.js';
 import {buildSea,islands} from './sea.js';
 import {createGauntlets} from './gauntlets.js';
@@ -21,13 +21,23 @@ world.add(camera);camera.rotation.order='YXZ';
 const graphics=createGraphics(renderer,world,camera,mobile,true);
 const sea=await buildSea(world,renderer,graphics);
 const rig=createGauntlets(camera);
-const cast=createEncounters(world,sea.rust);
+const cast=createEncounters(world,sea.rust,mobile);
+// 爆裂碎屑和发射轨迹共用两组实例缓冲，战斗中不为每个火花创建绘制调用。
 const cube=new THREE.BoxGeometry();
-function box(position,size,mat){
- const object=new THREE.Mesh(cube,mat);
- object.position.set(...position);object.scale.set(...size);world.add(object);
- return object;
+function pool(geometry,size){
+ const batch=new THREE.InstancedMesh(geometry,new THREE.MeshBasicMaterial(),size);
+ batch.frustumCulled=false;batch.count=0;
+ batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+ batch.setColorAt(0,new THREE.Color());
+ batch.instanceColor.setUsage(THREE.DynamicDrawUsage);world.add(batch);
+ const spare=[];
+ return {batch,take(mat){
+  const line=spare.pop()||new THREE.Object3D();
+  line.userData.color=mat.color;line.userData.free=spare;
+  return line;
+ }};
 }
+const flashes=pool(cube,180);
 const lit=color=>new THREE.MeshBasicMaterial({color:new THREE.Color(color).multiplyScalar(5)});
 const white=lit(0xffb787),cyan=lit(0x84b9c8),hot=lit(0xf64915);
 
@@ -86,7 +96,7 @@ let nextBolt=0,nextWave=0,volley=0,footstep=0,retaliations=0;
 const isCombat=()=>['flock','mill','boss','exit'].includes(stage);
 const walking=()=>isCombat()||stage==='choose'||stage==='extract';
 const getPos=o=>o.getWorldPosition(vec());
-const audio=createAudio(true);
+const audio=createSoundscape();
 const clamp=THREE.MathUtils.clamp;
 function readSetting(key,fallback){
  try{return localStorage.getItem('rf.'+key)??fallback}catch{return fallback}
@@ -95,15 +105,30 @@ function saveSetting(key,value){
  try{localStorage.setItem('rf.'+key,value)}catch{/* 部分隐私模式下存储不可用，当前局仍可继续。 */}
 }
 const scale=()=>Number(ui('quality').value);
-function resize(){graphics.resize(scale())}
+const steps=[.65,.58,.51,.45];
+let level=0,windowTime=0,frames=0,stable=0;
+function resize(){graphics.resize(mobile&&scale()===.65?steps[level]:scale())}
+// 只在触控自动档根据持续帧耗时调节分辨率，高档位始终尊重玩家指定的画质。
+function adapt(dt){
+ if(!mobile||state!=='play'||scale()!==.65||dt>=.15)return;
+ windowTime+=dt;frames++;
+ if(windowTime<1.8)return;
+ const fps=frames/windowTime,prior=level;
+ windowTime=frames=0;
+ stable=fps>55?stable+1:0;
+ if(fps<42)level=Math.min(steps.length-1,level+1);
+ else if(stable>=4)level=Math.max(0,level-1);
+ if(level!==prior){resize();stable=0}
+}
 if(mobile)ui('quality').value='0.65';
-for(const key of ['sens','quality','volume']){
+for(const key of ['sens','quality','volume','music']){
  const control=ui(key);
  const value=readSetting(key,control.value);
  if(key!=='quality'||[...control.options].some(opt=>opt.value===value))control.value=value;
  const apply=()=>{
   if(key!=='quality')ui(key+'Value').textContent=control.value+'%';
   if(key==='volume')audio.volume(control.value/100);
+  if(key==='music')audio.music(control.value/100);
   if(key==='quality')resize();
  };
  control.oninput=()=>{apply();saveSetting(key,control.value)};
@@ -161,7 +186,7 @@ function message(text,time=1.5){ui('msg').textContent=text;notice=time}
 
 function sparks(end,total,mat){
  for(let index=0;index<total;index++){
-  const line=box(end.toArray(),[.023,.023,.13],index%2?white:mat);
+  const line=flashes.take(index%2?white:mat);line.position.copy(end);line.scale.set(.023,.023,.13);
   const speed=vec(Math.random()-.5,Math.random()-.25,Math.random()-.5).multiplyScalar(11);
   line.lookAt(end.clone().add(speed));
   effects.push({line,life:.12+Math.random()*.35,speed});
@@ -175,17 +200,23 @@ function damage(amount){
  if(shock>.4||dashTime>0||!isCombat())return;
  shock=1;health=Math.max(0,health-amount);audio.play('damage');
 }
+function soundAt(name,point){
+ const diff=point.clone().sub(pos),distance=diff.length();
+ // 只取水平投影，近处的俯冲路径不会因为抬头而翻转左右声道。
+ const side=(diff.x*Math.cos(rot.y)-diff.z*Math.sin(rot.y))/Math.max(1,Math.hypot(diff.x,diff.z));
+ audio.play(name,side*.89,THREE.MathUtils.clamp(1.22-distance*.012,.5,1.1));
+}
 function strike(t,power,reflect=false){
  if(!t?.hp)return;
  const point=targetPosition(t);
  const dealt=Math.min(t.hp,power);
  t.hp-=dealt;score+=dealt*15;hit=.135;
- sparks(point,t.hp?5:18,reflect?cyan:hot);audio.play('impact');
+ sparks(point,t.hp?5:18,reflect?cyan:hot);soundAt(reflect?'reflect':'impact',point);
  if(!t.hp){
   if(t.shard)t.body.visible=false;
   kill=.23;score+=120;
   burst(point,stage==='boss');
-  audio.play('break');
+  soundAt('break',point);
  }
  if(reflect){
   score+=80;health=Math.min(100,health+8);retaliations++;
@@ -195,8 +226,9 @@ function strike(t,power,reflect=false){
 }
 // 连续星流沿左右掌心的曲线发射，瞄准容差按目标角尺寸计算。
 const ribbon=new THREE.CylinderGeometry(1,1,1,5).rotateX(pi/2);
+const streaks=pool(ribbon,96);
 function thread(a,b,mat,width=.026,life=.083){
- const line=new THREE.Mesh(ribbon,mat);world.add(line);
+ const line=streaks.take(mat);
  line.position.copy(a).lerp(b,.5);line.scale.set(width,width,a.distanceTo(b));
  line.lookAt(b);effects.push({line,life});
 }
@@ -241,7 +273,7 @@ function attack(type,foe,location){
   if(guard>0){strike(foe,4,true);return}
   if(location.distanceTo(pos)<2.6)damage(17);
  }else if(type==='mark'){
-  warn('折翼俯冲　·　侧移或反弹',1.6);audio.play('warning');
+  warn('折翼俯冲　·　侧移或反弹',1.6);soundAt('warning',targetPosition(foe));
  }else if(type==='orb'){
   const origin=targetPosition(foe);
   const sprite=halo(world,0xff5714,3.6);
@@ -249,18 +281,19 @@ function attack(type,foe,location){
   ball.position.copy(origin);sprite.position.copy(origin);
   const dest=pos.clone(),speed=dest.distanceTo(origin)/1.68;
   shotsIn.push({foe,ball,sprite,dest,speed});
-  warn('追光弹　·　接近时反弹',1.3);audio.play('enemy');
+  warn('追光弹　·　接近时反弹',1.3);soundAt('enemy',origin);
  }else if(type==='wave'){
   const ring=new THREE.Mesh(waveShape,hot);world.add(ring);
   ring.rotation.x=-pi/2;
   const info=islands[site];
   ring.position.set(info.x,info.y+.47,info.z-(site===3?23:16));
   waves.push({ring,radius:.1,touched:false,foe});
-  warn('震潮　·　越过橙色波纹',1.6);audio.play('warning');
+  warn('震潮　·　越过橙色波纹',1.6);audio.play('tide');
  }
 }
 function clearFX(){
- for(const effect of effects)world.remove(effect.line);
+ for(const effect of effects)effect.line.userData.free.push(effect.line);
+ flashes.batch.count=streaks.batch.count=0;
  clearIncoming();effects.length=0;updateBursts(1);
 }
 function clearIncoming(){
@@ -397,7 +430,7 @@ function skyRide(dt){
   const body=shards[n];body.visible=true;
   const start=pos.clone().add(vec((n%2?1:-1)*(5+n),2+(n%3)*2,-47));
   targets.push({body,hp:2,max:2,r:2.6,shard:true,start,born:age,lock:pos.clone()});
-  audio.play('warning');
+  soundAt('warning',start);
  }
  for(const t of available()){
   const u=clamp((age-t.born)/2.12,0,1);
@@ -600,12 +633,12 @@ ui('go').onclick=start;
 document.addEventListener('pointerlockchange',()=>{if(!touchMode&&!document.pointerLockElement&&state==='play')stop('pause')});
 
 function update(dt){
- clock+=dt;age+=dt;
+ clock+=dt;age+=dt;audio.update(dt,stage,pos.y);
  // 光先到达，隔着海峡的滚雷稍后传来。俯冲掠过头顶时另有近处的风压声。
  const phase=clock%17.7;
  flash=stage==='orbit'||stage==='exit'?0:Math.exp(-Math.pow((phase-6.45)/.255,2));
  if(phase>=7.6&&phase-dt<7.6&&stage!=='exit'&&stage!=='orbit')audio.play('roll',.47);
- if((stage==='drop'&&age>=2.16&&age-dt<2.16)||(stage==='boss'&&age%15>=11.12&&age%15-dt<11.12))audio.play('pass',-.42);
+ if((stage==='drop'&&age>=2.16&&age-dt<2.16)||(stage==='boss'&&age%15>=11.12&&age%15-dt<11.12))audio.play('pass',stage==='drop'?.74:-.8);
  dashCD=Math.max(0,dashCD-dt);dashTime=Math.max(0,dashTime-dt);
  shock=Math.max(0,shock-dt*1.93);guard=Math.max(0,guard-dt);guardCD=Math.max(0,guardCD-dt);
  cool-=dt;hit-=dt;kill-=dt;bonus-=dt;
@@ -626,7 +659,7 @@ function update(dt){
    guard=guardCD=0;
    transition(final?'fall':'choose');
    camera.rotation.y=0;
-   audio.play(final?'win':'wave');
+   audio.play(final?'call':'wave');
    if(final){
     const beast=cast.boss.body;
     beast.userData.release={position:beast.position.clone(),pitch:beast.rotation.x,yaw:beast.rotation.y,bank:beast.rotation.z};
@@ -648,18 +681,25 @@ function update(dt){
  if(stage==='boss')storm=Math.min(1,storm+dt*.22);
  else storm=Math.max(0,storm-dt*.38);
  surge=stage==='fall'?Math.sin(pi*age/3.8):stage==='exit'?smooth((age-11.2)/2.5):0;
+ flashes.batch.count=streaks.batch.count=0;
  for(let i=effects.length-1;i>=0;i--){
   const fx=effects[i];fx.life-=dt;
   if(fx.speed){
    fx.speed.y-=dt*13;fx.line.position.addScaledVector(fx.speed,dt);
    fx.line.scale.multiplyScalar(Math.exp(-dt));
   }
-  if(fx.life<=0){world.remove(fx.line);effects.splice(i,1)}
+  if(fx.life<=0){fx.line.userData.free.push(fx.line);effects.splice(i,1);continue}
+  const batch=fx.speed?flashes.batch:streaks.batch;
+  if(batch.count>=batch.instanceMatrix.count)continue;
+  fx.line.updateMatrix();batch.setMatrixAt(batch.count,fx.line.matrix);
+  batch.setColorAt(batch.count++,fx.line.userData.color);
  }
+ for(const {batch} of [flashes,streaks])if(batch.count){batch.instanceMatrix.needsUpdate=true;batch.instanceColor.needsUpdate=true}
  updateBursts(dt);hud();
 }
 let previousTime=performance.now(),paintMenu=true;
 function frame(now){
+ adapt((now-previousTime)/1000);
  const dt=clamp((now-previousTime)/1000,.0001,.075);previousTime=now;
  if(state==='intro'||state==='play'||paintMenu){
   paintMenu=false;rig.device.visible=state==='play';

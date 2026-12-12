@@ -1,3 +1,4 @@
+import {buildCoast,detailMaps} from './coast.js';
 import {createOffshore} from './offshore.js';
 import {buildDecks} from './decks.js';
 import * as T from './three.module.js';
@@ -16,15 +17,15 @@ export async function buildSea(scene,renderer,gfx){
  const world=new T.Group();scene.add(world);
  const loader=new T.TextureLoader();
  const tex=async(file,color=false)=>{
-  const t=await loader.loadAsync(file+'.jpg');
+  const t=await loader.loadAsync(file+(gfx.mobile?'-small.webp':'.jpg'));
   t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=gfx.mobile?2:6;
   if(color)t.colorSpace=T.SRGBColorSpace;
   return t;
  };
- const [sky,map,normalMap,roughnessMap,rust,stone,stoneNormal]=await Promise.all([
-  new RGBELoader().loadAsync('overcast_soil_puresky_2k.hdr'),tex('rock_face_03_diff_1k',true),
+ const [sky,map,normalMap,roughnessMap,rust,stone,stoneNormal,detail,coast]=await Promise.all([
+  new RGBELoader().loadAsync(gfx.mobile?'overcast_soil_puresky_1k.hdr':'overcast_soil_puresky_2k.hdr'),tex('rock_face_03_diff_1k',true),
   tex('rock_face_03_nor_gl_1k'),tex('rock_face_03_arm_1k'),tex('rusty_metal_02',true),
-  tex('concrete_floor_02',true),tex('concrete_floor_02_nor_gl_1k')
+  tex('concrete_floor_02',true),tex('concrete_floor_02_nor_gl_1k'),gfx.mobile?null:detailMaps(),buildCoast(world,gfx.mobile)
  ]);
  const rock={map,normalMap,roughnessMap};
  sky.mapping=T.EquirectangularReflectionMapping;
@@ -33,7 +34,7 @@ export async function buildSea(scene,renderer,gfx){
  scene.fog=new T.FogExp2(0x86949a,.0062);
  const sun=new T.DirectionalLight(0xffe3c5,2.7);
  sun.position.set(-87,65,-110);sun.castShadow=true;
- sun.shadow.mapSize.setScalar(gfx.mobile?1536:3072);
+ sun.shadow.mapSize.setScalar(gfx.mobile?1024:3072);
  Object.assign(sun.shadow.camera,{left:-85,right:85,top:80,bottom:-80,near:1,far:270});
  sun.shadow.bias=-.00024;sun.shadow.normalBias=.052;scene.add(sun);
  renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
@@ -125,9 +126,14 @@ export async function buildSea(scene,renderer,gfx){
    gl_FragColor=vec4(orbit>0.?orbitalSky(ray):skyColor(ray),1.);
   }`
  }));
- dome.frustumCulled=false;dome.renderOrder=-100;scene.add(dome);
+ dome.frustumCulled=false;dome.renderOrder=990;scene.add(dome);
  // 近处有真实几何起伏，远处用多层移动法线与平面反射保留高光。
- const water=new T.Mesh(new T.PlaneGeometry(580,580,gfx.mobile?194:332,gfx.mobile?194:332).rotateX(-pi/2),
+ // 把水面网格密度集中在主航道，海平线附近的起伏交给法线。
+ const oceanMesh=new T.PlaneGeometry(580,580,gfx.mobile?104:260,gfx.mobile?104:260).rotateX(-pi/2);
+ const waterVertices=oceanMesh.attributes.position;
+ const focus=t=>t*(.32+.68*(t/290)**2);
+ for(let j=0;j<waterVertices.count;j++)waterVertices.setXYZ(j,focus(waterVertices.getX(j)),0,focus(waterVertices.getZ(j)));
+ const water=new T.Mesh(oceanMesh,
   new T.ShaderMaterial({uniforms,
    vertexShader:`varying vec3 pos;uniform float time,wave;
     void main(){
@@ -180,10 +186,10 @@ export async function buildSea(scene,renderer,gfx){
     }`
   }));
  world.add(water);
- const cliffs=createArchipelago(world,rock,gfx.mobile);
+ const cliffs=createArchipelago(world,{...rock,detail},gfx.mobile);
  const pbr=(color,metalness=.35,roughness=.59,extra={})=>new T.MeshStandardMaterial({color,metalness,roughness,...extra});
  // 雨丝按世界坐标循环，转头时雨线仍保持风向，离相机太近的雨滴渐隐。
- const count=gfx.mobile?920:2760, streaks=new Float32Array(count*6), rainGeom=new T.BufferGeometry();
+ const count=gfx.mobile?580:2450, streaks=new Float32Array(count*6), rainGeom=new T.BufferGeometry();
  for(let i=0;i<count;i++){
   for(let j=0;j<3;j++)streaks[i*6+j]=streaks[i*6+j+3]=Math.random()*26;
  }
@@ -281,7 +287,7 @@ export async function buildSea(scene,renderer,gfx){
   wet.value=gfx.reflect&&deck?deck.y:-99;
   water.userData.height=deck?deck.y:0;
   uniforms.useMirror.value=Number(gfx.reflect&&!deck);
-  facility.update(time);cliffs.update(time);
+  facility.update(time);cliffs.update(time);coast.update(pos);
   arch.rotation.z=-.24+Math.sin(time*.075)*.043;
 
   wreckage.rotation.z=-time*.017;wreckage.scale.setScalar(1+wave*.33);

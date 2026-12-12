@@ -7,6 +7,7 @@ const vertexShader = `
 
 // 在半浮点缓冲里保留光源亮度，最后一次性完成曝光和色彩空间转换。
 export function createGraphics(renderer, world, camera, mobile=false, ocean=false) {
+ const lean=ocean&&mobile;
  const gl=renderer.getContext();
  const hdr=!!gl.getExtension('EXT_color_buffer_float');
  const type=hdr ? THREE.HalfFloatType : THREE.UnsignedByteType;
@@ -27,7 +28,7 @@ export function createGraphics(renderer, world, camera, mobile=false, ocean=fals
  const ortho=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
  const uniforms={frame:{value:scene.texture},depthMap:{value:scene.depthTexture},invProjection:{value:camera.projectionMatrixInverse},
   pose:{value:camera.matrixWorld},resolution:{value:screen},time:{value:0},warp:{value:0},isHdr:{value:hdr?1:0}};
- const blurLevels=[2,4,8,16,32].map((factor,index)=>{
+ const blurLevels=(lean?[3,9]:[2,4,8,16,32]).map((factor,index)=>{
   const buffer=target();
   uniforms['blur'+index]={value:buffer.texture};
   return {factor,buffer};
@@ -49,7 +50,7 @@ export function createGraphics(renderer, world, camera, mobile=false, ocean=fals
     gl_FragColor=vec4(c*.25,1.);
    }`});
  const finish=new THREE.ShaderMaterial({vertexShader,uniforms,depthTest:false,depthWrite:false,
-  defines:{AO_STEPS:mobile?5:10,LIGHT_STEPS:mobile?12:24,OPEN_SEA:ocean?1:0},
+  defines:{LEAN:lean?1:0,AO_STEPS:mobile?5:10,LIGHT_STEPS:mobile?12:24,OPEN_SEA:ocean?1:0},
   fragmentShader:`
    varying vec2 tex;
    uniform sampler2D frame,depthMap,blur0,blur1,blur2,blur3,blur4;
@@ -103,7 +104,10 @@ export function createGraphics(renderer, world, camera, mobile=false, ocean=fals
     float dist=length(delta);
     vec3 dir=normalize(delta);
     float noise=rand(gl_FragCoord.xy);
-    vec3 c=texture2D(frame,tex).rgb*occlusion(view,noise);
+    vec3 c=texture2D(frame,tex).rgb;
+    #if LEAN == 0
+    c*=occlusion(view,noise);
+    #endif
     #if OPEN_SEA == 0
     float haze=1.-exp(-min(dist,50.)*.0085);
     c=mix(c,vec3(.105,.233,.30),haze);
@@ -124,8 +128,12 @@ export function createGraphics(renderer, world, camera, mobile=false, ocean=fals
      c+=warp*(vec3(.19,.76,1.)*radius*streak*2.6+vec3(1.6,2.4,2.8)*pow(warp,3.));
     }
     #endif
+    #if LEAN == 1
+    vec3 glow=.18*texture2D(blur0,tex).rgb+.32*texture2D(blur1,tex).rgb;
+    #else
     vec3 glow=.075*texture2D(blur0,tex).rgb+.09*texture2D(blur1,tex).rgb+.12*texture2D(blur2,tex).rgb+
       .19*texture2D(blur3,tex).rgb+.22*texture2D(blur4,tex).rgb;
+    #endif
     c+=glow*mix(.64,.70,isHdr)*(OPEN_SEA==1?.39:1.);
     c*=1.-.23*dot(ndc,ndc);
     c=max(vec3(.001),c*vec3(.962,1.01,1.06)-vec3(.010,.008,.006));
@@ -146,7 +154,7 @@ export function createGraphics(renderer, world, camera, mobile=false, ocean=fals
   camera.aspect=width/height;
   camera.updateProjectionMatrix();
   scene.setSize(screen.x,screen.y);
-  mirror.setSize(Math.ceil(screen.x*.44),Math.ceil(screen.y*.44));
+  if(!lean||scale>.9)mirror.setSize(Math.ceil(screen.x*.44),Math.ceil(screen.y*.44));
   for(const {factor,buffer} of blurLevels)buffer.setSize(Math.ceil(screen.x/factor),Math.ceil(screen.y/factor));
   reflect=scale>.7&&(!ocean||!mobile||scale>.9);
  }
