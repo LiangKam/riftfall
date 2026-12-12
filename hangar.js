@@ -17,7 +17,7 @@ export async function buildHangar(world,renderer,graphics){
   const texture=await loader.loadAsync(name+'.jpg');
   texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
   if(srgb)texture.colorSpace=THREE.SRGBColorSpace;
-  texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  texture.anisotropy=Math.min(graphics.mobile?2:8,renderer.capabilities.getMaxAnisotropy());
   return texture;
  };
  async function surface(name,suffix=''){
@@ -37,7 +37,7 @@ export async function buildHangar(world,renderer,graphics){
  const sun=new THREE.DirectionalLight(0xffcf8c,8.5);
  sun.position.set(-14.4,30,-21.9);
  sun.castShadow=true;
- sun.shadow.mapSize.set(3072,3072);
+ sun.shadow.mapSize.setScalar(graphics.mobile?1536:3072);
  Object.assign(sun.shadow.camera,{left:-22,right:22,bottom:-23,top:23,near:.5,far:76});
  sun.shadow.bias=-.00011;
  sun.shadow.normalBias=.021;

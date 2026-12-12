@@ -2,7 +2,13 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080f14">
+<script>
+  if(matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints>0 && !matchMedia('(pointer: fine)').matches)){
+    document.documentElement.classList.add('touch');
+  }
+</script>
 <title>RIFTFALL / 裂隙行动</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2307141c'/%3E%3Cpath d='M3 26L15 5H21L9 26M13 26L23 9L26 14L19 26M23 26L28 18L32 26' fill='%23ffb343'/%3E%3C/svg%3E">
 <style>
@@ -412,6 +418,148 @@ kbd {
  #go {width:min(54vw,215px)}
  #preferences label {grid-template-columns:6em 1fr 3em;font-size:13px}
 }
+#touchDeck, .gestureGuide {display:none}
+body > canvas {position:fixed; width:100%;height:100%;touch-action:none}
+.touch {
+ --safeT:env(safe-area-inset-top,0px);
+ --safeL:env(safe-area-inset-left,0px);
+ --safeR:env(safe-area-inset-right,0px);
+ --safeB:env(safe-area-inset-bottom,0px);
+ --pad:clamp(46px,13vmin,62px);
+ --joy:clamp(102px,28vmin,144px);
+ --gutter:max(5vw,calc(var(--safeL) + 12px));
+ -webkit-text-size-adjust:100%;
+ overscroll-behavior:none;
+}
+.touch body { -webkit-user-select:none; -webkit-touch-callout:none; overscroll-behavior:none }
+.touch button { -webkit-tap-highlight-color:transparent; touch-action:manipulation }
+.touch .controls,.touch #dash {display:none}
+.touch .gestureGuide {
+ display:flex; position:absolute; left:var(--gutter); right:max(5vw,var(--safeR));
+ bottom:calc(3.2vh + var(--safeB)); gap:6vw; align-items:center;
+ font-size:clamp(11px,3.2vmin,16px); line-height:1.6;
+ border-top:1px solid var(--line); padding-top:2.5vh; color:#e1ecee;
+}
+.gestureGuide b { color:var(--amber); letter-spacing:.1em; margin-right:.7em }
+.touch #preferences {max-height:85dvh;overflow:auto}
+.touch #preferences input {height:32px}
+.touch #dismiss { min-width:44px }
+.touch #preferences label {margin:12px 0}
+.touch #quality {font-size:15px}
+.touch #go:enabled:hover {transform:none;filter:none}
+.touch #go:enabled:active {transform:scale(.97)}
+.touch #touchDeck { display:block; pointer-events:auto; position:absolute; inset:0; touch-action:none; z-index:2 }
+#stick {
+ position:absolute; bottom:calc(var(--safeB) + clamp(18px,10vh,78px)); left:calc(var(--safeL) + clamp(18px,6vw,100px));
+ width:var(--joy); aspect-ratio:1; border-radius:50%; border:1px solid #daffff78;
+ background:radial-gradient(circle,#08171d42 35%,#03111b94 79%); color:#e5fffebf;
+ box-shadow:0 2px 12px #0002; display:grid; place-items:center;
+}
+#stick svg { width:100%;height:100%;stroke-width:1.65 }
+#stick #thumb {
+ position:absolute; width:41%; aspect-ratio:1; border:1px solid #e8ffffb3; border-radius:50%;
+ background:linear-gradient(135deg,#f4ffff70,#81cbd44d); box-shadow:0 2px 8px #0005;
+}
+#stick.running {border-color:var(--ice);box-shadow:0 0 16px #54dfe848}
+#stick.running #thumb {background:#73efebb5}
+#padGroup {
+ position:absolute; right:calc(var(--safeR) + clamp(8px,3vw,54px)); bottom:calc(var(--safeB) + clamp(12px,4vh,48px));
+ width:calc(3.6 * var(--pad)); height:calc(3.5 * var(--pad)); pointer-events:none;
+}
+#touchDeck button {
+ position:absolute; display:flex; flex-direction:column; gap:1px; align-items:center; justify-content:center;
+ pointer-events:auto; margin:0; padding:0; touch-action:none;
+ border-radius:50%; border:1px solid #e1f9ff91; width:var(--pad); height:var(--pad);
+ -webkit-appearance:none; appearance:none; color:#effbff; background:#06121e91;
+ box-shadow:inset 0 0 0 3px #d8f8ff10,0 2px 6px #0003;
+ text-shadow:0 1px 2px #02090f; font:600 clamp(10px,2.45vmin,12px)/1.2 Arial,"Microsoft YaHei",sans-serif;
+}
+#touchDeck svg { fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; pointer-events:none }
+#touchDeck button svg { width:46%; height:46%; stroke-width:1.9 }
+#touchDeck [data-pad="focus"] {right:0;bottom:calc(var(--pad)*2.15)}
+#touchDeck [data-pad="jump"] {right:calc(var(--pad)*1.29);bottom:calc(var(--pad)*2.42)}
+#touchDeck [data-pad="dash"] {right:calc(var(--pad)*2.4);bottom:calc(var(--pad)*1.42); color:var(--ice);border-color:#91fffecd}
+#touchDeck [data-pad="reload"] {right:calc(var(--pad)*2.02);bottom:0}
+#touchDeck [data-pad="fire"] {
+ width:calc(var(--pad)*1.48); height:calc(var(--pad)*1.48);
+ right:calc(var(--pad)*.65);bottom:calc(var(--pad)*.76);
+ border:2px solid #ffd797; color:#fff4dc;
+ background:radial-gradient(circle,#f492247a,#4d2a0cc9);
+ box-shadow:inset 0 0 0 4px #fdbb496b,0 2px 12px #0005;
+}
+#touchDeck [data-pad="fire"] svg { width:61%;height:61%;stroke-width:1.5 }
+#touchDeck [data-pad="pause"] {
+ right:calc(12px + var(--safeR)); top:calc(8px + var(--safeT)); width:44px; height:44px; border-radius:12px;
+}
+#touchDeck button.pressed,#touchDeck button[aria-pressed="true"] {
+ border-color:var(--ice); background:#126c7acc; color:white;
+}
+#touchDeck [data-pad="fire"].pressed {background:#ff9f16b8;box-shadow:0 0 18px #ffb136ab}
+#touchDeck button.cooling {border-color:#a6b4c67d;color:#ced6d9;background:#09101fd9}
+.touch #top {top:calc(var(--safeT) + 9px);left:calc(var(--safeL) + 12px);right:calc(var(--safeR) + 64px)}
+.touch #top span {font:700 13px var(--mono);padding:6px 10px;letter-spacing:.04em;gap:.52em}
+.touch #bottom {bottom:auto;top:calc(var(--safeT) + 41px);left:calc(var(--safeL) + 12px);right:calc(var(--safeR) + 64px);font-size:19px;align-items:start}
+.touch #bottom>div {padding:3px 9px 5px;background:#031222a3}
+.touch .suit {min-width:93px}
+.touch #bottom .suit small {font-size:0;line-height:16px}
+.touch .suit svg {width:17px;height:17px}
+.touch #life {min-height:3px}
+.touch .meter {height:4px}
+.touch #ammo::after {height:3px;margin-top:4px}
+.touch #msg {top:calc(31px + var(--safeT));max-width:92vw}
+.touch #msg:not(:empty) {font-size:12px;letter-spacing:.05em;padding:.55em 1em}
+.touch #boss {top:calc(10px + var(--safeT));width:27vw;font-size:12px}
+.touch #boss:not([hidden]) ~ #msg {top:calc(55px + var(--safeT))}
+.touch #bonus {left:51%;top:55%;font-size:13px}
+@media (orientation:landscape){
+ .touch #veil {flex-direction:row;align-items:center;padding:var(--safeT) 0 calc(12vh + var(--safeB)) var(--gutter)}
+ .touch section {width:50vw;margin:0}
+ .touch .core {left:75%;top:43%;width:min(48vw,73vh)}
+ .touch #brief {margin:clamp(8px,2.4vh,22px) 0 clamp(12px,3.5vh,35px); line-height:1.6}
+ .touch #record {margin-top:7px;font-size:11px}
+}
+@media (orientation:landscape) and (max-height:500px){
+ .touch .sector {font-size:10px}
+ .touch h1 {width:min(100%,78vh);margin:2vh 0 0}
+ .touch #title {font-size:17px;margin-top:7px}
+ .touch #brief {font-size:12px}
+ .touch #go {width:clamp(156px,25vw,214px);padding-left:1em}
+ .touch .actions {gap:8px}
+ .touch #preferences {padding:12px 20px}
+ .touch #preferences header {margin-bottom:6px;padding-bottom:5px}
+ .touch #preferences label {margin:6px 0}
+}
+@media (orientation:portrait){
+ .touch #veil {padding:0 var(--gutter) calc(4vh + var(--safeB))}
+ .touch .gestureGuide {position:relative; flex-direction:column; align-items:start;gap:4px;inset:auto; width:100%;margin-top:3.6vh; padding-top:1.7vh}
+ .touch .core { top:25%;left:51%;width:min(88vw,43vh) }
+ .touch section {width:min(90vw,62vh)}
+ .touch #title {font-size:20px;margin-top:1.7vh}
+ .touch #brief {font-size:14px;line-height:1.6;margin:1.6vh 0 2.4vh}
+ .touch #go {font-size:16px;height:50px;padding-left:1em}
+ .touch #stick {bottom:calc(var(--safeB) + 7.8vh)}
+ .touch #padGroup {bottom:calc(var(--safeB) + 4.3vh)}
+}
+@media (max-width:580px){
+ .touch #msg,.touch #boss:not([hidden]) ~ #msg {top:calc(105px + var(--safeT))}
+ .touch #boss {top:calc(19px + var(--safeT));font-size:10px;letter-spacing:0;width:26vw;left:46%}
+}
+@media (max-width:370px){
+ .touch #boss {top:calc(82px + var(--safeT));left:50%;width:40vw}
+ .touch #boss:not([hidden]) ~ #msg {top:calc(130px + var(--safeT))}
+ .touch #stick {left:12px}
+ .touch #padGroup {right:4px}
+}
+@media (orientation:portrait) and (max-height:680px){
+ .touch .core {width:34vh;top:20%}
+ .touch #brief {font-size:12px}
+ .touch .gestureGuide {margin-top:2vh}
+ .touch #record {font-size:10px;margin:7px 0 0}
+}
+@media (max-width:380px) and (orientation:portrait){
+ .touch .actions {gap:5px}
+ .touch #go {width:calc(100% - 105px)}
+}
 </style>
 </head>
 <body>
@@ -430,6 +578,21 @@ kbd {
       <div class="meter"><div id="life"></div></div>
     </div>
     <div id="ammo"></div>
+  </div>
+  <div id="touchDeck">
+    <button data-pad="pause" aria-label="暂停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg></button>
+    <div id="stick" data-pad="move" aria-label="移动摇杆">
+      <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" stroke-dasharray="1 5"/>
+        <path d="M44 16l6-5 6 5m0 68-6 5-6-5M16 44l-5 6 5 6m68 0 5-6-5-6"/></svg>
+      <i id="thumb"></i>
+    </div>
+    <div id="padGroup">
+      <button data-pad="focus" aria-pressed="false" aria-label="聚焦"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v7m0 8v7M1 12h7m8 0h7"/><circle cx="12" cy="12" r="1"/></svg><span>聚焦</span></button>
+      <button data-pad="jump" aria-label="跳跃"><svg viewBox="0 0 24 24"><path d="M5 11l7-7 7 7m-7-6v12m-7 4h14"/></svg><span>跳跃</span></button>
+      <button data-pad="dash" aria-label="闪避"><svg viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9-14 7 7-7 7" stroke-width="3"/></svg><span id="coolLabel">闪避</span></button>
+      <button data-pad="reload" aria-label="充能"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 7m2-13v6h-6M13 7l-4 6h6l-4 5"/></svg><span>充能</span></button>
+      <button data-pad="fire" aria-label="开火"><svg viewBox="0 0 32 32"><path d="M16 1v7m0 16v7M1 16h7m16 0h7"/><circle cx="16" cy="16" r="11"/><path d="M18 8l-8 10h5l-1 6 8-10h-5z" fill="currentColor" stroke="none"/></svg></button>
+    </div>
   </div>
 </div>
 
@@ -680,6 +843,10 @@ kbd {
     <p id="record"></p>
   </section>
 
+  <div class="gestureGuide">
+    <span><b>左侧</b>滑动移动，推满冲刺</span>
+    <span><b>右侧</b>滑动瞄准，按住开火可拖动</span>
+  </div>
   <p class="controls">
     <span><kbd>WASD</kbd>移动</span>
     <span><kbd>Shift</kbd>冲刺</span>
@@ -694,7 +861,7 @@ kbd {
 </div>
 <dialog id="preferences">
   <header><h3>行动设置</h3><button id="dismiss" aria-label="关闭设置">×</button></header>
-  <label>鼠标灵敏度<input type="range" min="25" max="220" value="100" step="5" id="sens"><output id="sensValue"></output></label>
+  <label><span id="sensLabel">瞄准灵敏度</span><input type="range" min="25" max="220" value="100" step="5" id="sens"><output id="sensValue"></output></label>
   <label>音效音量<input type="range" min="0" max="100" value="60" step="5" id="volume"><output id="volumeValue"></output></label>
   <label>画面质量<select id="quality"><option value="1">高 · 动态倒影</option><option value="0.83">均衡 · 动态倒影</option><option value="0.65">流畅 · 关闭倒影</option></select></label>
   <small>设置自动保存在本机</small>

@@ -4,8 +4,11 @@ import { createGraphics } from './graphics.js';
 import { buildHangar,covers } from './hangar.js';
 import { createEmitter } from './emitter.js';
 import { createDrone } from './drone.js';
+import { bindTouch } from './touch.js';
 
 const ui=id=>document.getElementById(id), vec=(...args)=>new THREE.Vector3(...args);
+const mobile=document.documentElement.classList.contains('touch');
+let touchMode=mobile;
 const renderer=new THREE.WebGLRenderer({powerPreference:'high-performance'});
 document.body.prepend(renderer.domElement);
 renderer.shadowMap.enabled=true;
@@ -14,7 +17,7 @@ renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.1;
 const world=new THREE.Scene(), camera=new THREE.PerspectiveCamera(70,1,.035,90);
 world.add(camera);camera.rotation.order='YXZ';
-const graphics=createGraphics(renderer,world,camera);
+const graphics=createGraphics(renderer,world,camera,mobile);
 const hall=await buildHangar(world,renderer,graphics);
 const emitter=createEmitter();
 const {device,tip}=emitter;
@@ -86,6 +89,7 @@ function saveSetting(key,value){
 }
 const scale=()=>Number(ui('quality').value);
 function resize(){graphics.resize(scale())}
+if(mobile)ui('quality').value='0.65';
 for(const key of ['sens','quality','volume']){
  const control=ui(key);
  const value=readSetting(key,control.value);
@@ -114,6 +118,27 @@ function record(){
 record();
 let dashCD=0,dashTime=0,footstep=0,bonus=0,kill=0,shock=0,nearWall=0,combo=0,lastKill=-10;
 const dashVector=vec(),local=vec(),direction=vec();
+function jump(){if(camera.position.y<=1.651)vertical=6}
+const touch=bindTouch({
+ active:()=>state==='play'&&touchMode,
+ pause:()=>stop('pause'),dash,jump,reload,
+ focus:on=>{focus=on},
+ fire(on,cancelled){
+  held=on;
+  if(on)queued=!charge;
+  if(cancelled)queued=false;
+ },
+ look(dx,dy){
+  // 依短边缩放手指滑动量，横竖屏使用相同的转身距离。
+  const sensitivity=(focus?1.18:2.05)/Math.max(310,Math.min(innerWidth,innerHeight));
+  rotate(dx,dy,sensitivity);
+ }
+});
+function movement(){
+ const {x,z}=touch.input;
+ const value=vec(keys.has('KeyD')-keys.has('KeyA')+x,0,keys.has('KeyS')-keys.has('KeyW')+z);
+ return value.clampLength(0,1);
+}
 const arrows=pool.map(()=>{
  const arrow=document.createElement('i');
  arrow.className='bearing';arrow.hidden=true;ui('hud').appendChild(arrow);
@@ -136,7 +161,7 @@ function bearing(core){
 }
 function dash(){
  if(dashCD>0)return;
- dashVector.set(keys.has('KeyD')-keys.has('KeyA'),0,keys.has('KeyS')-keys.has('KeyW'));
+ dashVector.copy(movement());
  if(!dashVector.lengthSq())dashVector.set(camera.position.x>0?-1:1,0,0);
  dashVector.normalize().applyAxisAngle(vec(0,1,0),camera.rotation.y);
  dashTime=.16;dashCD=2.8;audio.play('dash');
@@ -174,7 +199,7 @@ function reset(){
  dashCD=dashTime=shock=kill=footstep=nearWall=combo=bonus=0;lastKill=-10;
  hit=cleared=hits=shots=zoom=clock=charge=0;
  camera.position.set(0,1.65,12);
- camera.rotation.set(.065,0,0);
+ camera.rotation.set(touchMode?.126:.065,0,0);
  wave=score=delay=vertical=cool=kick=sway=0;
  health=100;
  spawn();
@@ -187,6 +212,7 @@ function stop(mode){
   record();
  }
  state=mode;held=queued=focus=false;keys.clear();
+ touch.reset();
  if(document.pointerLockElement)document.exitPointerLock();
  ui('veil').style.display='flex';
  ui('hud').style.display='none';
@@ -195,8 +221,11 @@ function stop(mode){
  ui('brief').textContent=`第 ${wave} 波　清除 ${cleared} 个核心　得分 ${score}　命中率 ${Math.round(hits/Math.max(1,shots)*100)}%`;
  ui('go').textContent=mode==='pause'?'继续行动　→':'重新行动　→';
 }
-function start(){
+function start(event){
  if(state==='play')return;
+ if(event?.pointerType==='touch'||event?.pointerType==='pen')touchMode=true;
+ else if(event?.pointerType==='mouse'&&matchMedia('(pointer: fine)').matches)touchMode=false;
+ document.documentElement.classList.toggle('touch',touchMode);
  audio.start();audio.room(true);
  if(state!=='pause')reset();
  state='play';
@@ -204,13 +233,13 @@ function start(){
  lockCursor();
 }
 function lockCursor(){
- if(document.pointerLockElement)return;
+ if(touchMode||document.pointerLockElement)return;
  const fallback=()=>{if(state==='play')message('按住鼠标拖动瞄准　/　单击重新捕获',2)};
  if(!renderer.domElement.requestPointerLock){fallback();return}
  try{renderer.domElement.requestPointerLock()?.catch(fallback)}catch{fallback()}
 }
 ui('go').onclick=start;
-document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&state==='play')stop('pause')});
+document.addEventListener('pointerlockchange',()=>{if(!touchMode&&!document.pointerLockElement&&state==='play')stop('pause')});
 function reload(){if(!charge&&ammo<30){charge=1.25;audio.play('charge');message('正在充能…',1.25)}}
 function beam(start,end,mat){
  const line=box(start.clone().lerp(end,.5).toArray(),[.021,.021,start.distanceTo(end)],mat);
@@ -253,8 +282,8 @@ function fire(){
  if(!ammo&&cores.length)reload();
 }
 function move(delta){
- const motion=vec(keys.has('KeyD')-keys.has('KeyA'),0,keys.has('KeyS')-keys.has('KeyW')).normalize().applyAxisAngle(vec(0,1,0),camera.rotation.y);
- const speed=focus?3:(keys.has('ShiftLeft')||keys.has('ShiftRight'))?8:5;
+ const motion=movement().applyAxisAngle(vec(0,1,0),camera.rotation.y);
+ const speed=focus?3:(touch.input.sprint||keys.has('ShiftLeft')||keys.has('ShiftRight'))?8:5;
  motion.multiplyScalar(delta*speed);
  // 闪避也走普通碰撞，不会因为速度高而直接穿过掩体。
  if(dashTime>0)motion.copy(dashVector).multiplyScalar(21*Math.min(delta,dashTime));
@@ -285,16 +314,18 @@ function move(delta){
  const space=obstruction(camera.position,camera.getWorldDirection(direction));
  nearWall=THREE.MathUtils.damp(nearWall,clamp((1.22-space)*1.24,0,1),18,delta);
  const bob=clock*6;
- device.position.set(.23-.225*zoom+Math.cos(bob)*sway,
+ const portrait=touchMode?clamp((1-camera.aspect)*1.85,0,1):0;
+ device.position.set((.23-.104*portrait)*(1-zoom)+.005*zoom+Math.cos(bob)*sway,
   -.2+.05*zoom-kick*.012+Math.sin(bob*2)*sway+Math.sin(clock*1.9)*.0025-nearWall*.09,
   -.66+kick*.036+cycle*.065+nearWall*.12);
  device.rotation.x=kick*.063-cycle*.47-nearWall*.82;
  device.rotation.z=-cycle*.32+Math.cos(bob)*sway;
- camera.fov=70-22*zoom+dashTime*41+kick*.35;
+ camera.fov=70+28*portrait-(22+9*portrait)*zoom+dashTime*41+kick*.35;
  camera.updateProjectionMatrix();
  camera.updateMatrixWorld();
 }
 function updateHUD(){
+ if(touchMode)touch.update(dashCD,charge);
  ui('hp').textContent=health;
  ui('life').style.width=health+'%';
  ui('hud').classList.toggle('critical',health<=25);
@@ -409,23 +440,28 @@ addEventListener('keydown',event=>{
  if(event.code==='KeyR')reload();
  if(event.code==='KeyQ'&&!event.repeat)dash();
  if(event.code==='Escape')stop('pause');
- if(event.code==='Space'&&camera.position.y<=1.651)vertical=6;
+ if(event.code==='Space')jump();
 });
 addEventListener('keyup',event=>keys.delete(event.code));
 addEventListener('blur',()=>{if(state==='play')stop('pause')});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play')stop('pause')});
+matchMedia('(orientation: portrait)').addEventListener('change',()=>{if(touchMode)touch.reset()});
 addEventListener('contextmenu',event=>event.preventDefault());
 renderer.domElement.onmousedown=event=>{
- if(state!=='play')return;
+ if(state!=='play'||touchMode)return;
  lockCursor();
  if(!event.button){held=true;queued=!charge}
  if(event.button===2)focus=true;
 };
-addEventListener('mouseup',event=>{if(!event.button)held=false;if(event.button===2)focus=false});
+addEventListener('mouseup',event=>{if(touchMode)return;if(!event.button)held=false;if(event.button===2)focus=false});
+function rotate(dx,dy,base){
+ const sens=base*Number(ui('sens').value)/100;
+ camera.rotation.y-=dx*sens;
+ camera.rotation.x=clamp(camera.rotation.x-dy*sens,-1.5,1.5);
+}
 addEventListener('mousemove',event=>{
- if(state!=='play'||(!document.pointerLockElement&&!event.buttons))return;
- const sens=(focus?.001:.002)*Number(ui('sens').value)/100;
- camera.rotation.y-=event.movementX*sens;
- camera.rotation.x=THREE.MathUtils.clamp(camera.rotation.x-event.movementY*sens,-1.5,1.5);
+ if(touchMode||state!=='play'||(!document.pointerLockElement&&!event.buttons))return;
+ rotate(event.movementX,event.movementY,focus?.001:.002);
 });
 requestAnimationFrame(frame);
 ui('go').disabled=false;ui('go').textContent='进入大厅　→';

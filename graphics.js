@@ -6,14 +6,14 @@ const vertexShader = `
 `;
 
 // 在半浮点缓冲里保留光源亮度，最后一次性完成曝光和色彩空间转换。
-export function createGraphics(renderer, world, camera) {
+export function createGraphics(renderer, world, camera, mobile=false) {
  const gl=renderer.getContext();
  const hdr=!!gl.getExtension('EXT_color_buffer_float');
  const type=hdr ? THREE.HalfFloatType : THREE.UnsignedByteType;
  const target=(depthBuffer=false)=>new THREE.WebGLRenderTarget(4,4,{type,depthBuffer});
  const scene=target(true), mirror=target(true);
  scene.depthTexture=new THREE.DepthTexture(4,4,THREE.UnsignedIntType);
- scene.samples=hdr?4:0;
+ scene.samples=hdr&&!mobile?4:0;
  mirror.texture.generateMipmaps=true;
  mirror.texture.minFilter=THREE.LinearMipMapLinearFilter;
  const reflected=new THREE.PerspectiveCamera();
@@ -47,6 +47,7 @@ export function createGraphics(renderer, world, camera) {
     gl_FragColor=vec4(c*.25,1.);
    }`});
  const finish=new THREE.ShaderMaterial({vertexShader,uniforms,depthTest:false,depthWrite:false,
+  defines:{AO_STEPS:mobile?5:10,LIGHT_STEPS:mobile?12:24},
   fragmentShader:`
    varying vec2 tex;
    uniform sampler2D frame,depthMap,blur0,blur1,blur2,blur3,blur4;
@@ -66,22 +67,22 @@ export function createGraphics(renderer, world, camera) {
     float sum=0.;
     vec2 dir=vec2(cos(jitter*6.28),sin(jitter*6.28));
     vec2 stepSize=(.42*radius/-p.z)/vec2(invProjection[0][0],invProjection[1][1]);
-    for(int i=0;i<10;i++){
+    for(int i=0;i<AO_STEPS;i++){
      dir=mat2(-.7374,.6755,-.6755,-.7374)*dir;
-     vec2 uv=tex+dir*stepSize*(.12+.087*float(i));
+     vec2 uv=tex+dir*stepSize*(.12+.87*float(i)/float(AO_STEPS));
      vec3 toSample=unproject(uv)-p;
      float len=max(.0001,length(toSample));
      sum+=max(0.,dot(normal,toSample)/len-.075)*max(0.,1.-len/radius);
     }
-    return 1.-min(.5,sum*.145);
+    return 1.-min(.5,sum*1.45/float(AO_STEPS));
    }
    // 沿观察射线采样天窗透光区域，光柱由真实场景深度截断。
    float lightShafts(vec3 start,vec3 ray,float distanceToScene,float dither){
     float scattering=0.;
-    float stride=min(distanceToScene,33.)/24.;
+    float stride=min(distanceToScene,33.)/float(LIGHT_STEPS);
     vec3 stepVector=ray*stride;
     vec3 p=start+stepVector*dither;
-    for(int i=0;i<24;i++){
+    for(int i=0;i<LIGHT_STEPS;i++){
      float rise=11.3-p.y;
      vec2 skylight=p.xz-vec2(.48,.73)*rise;
      float boundary=min(5.48-abs(skylight.x),16.5-abs(skylight.y));
@@ -120,10 +121,14 @@ export function createGraphics(renderer, world, camera) {
    }`});
  let reflect=true;
  function resize(scale=1){
-  const ratio=Math.min(devicePixelRatio,1.6,2048/innerWidth)*scale;
-  renderer.setPixelRatio(ratio);renderer.setSize(innerWidth,innerHeight);
+  // 移动端 DPR 改变时画布像素尺寸可能反过来撑开视口，布局尺寸始终交给 CSS。
+  const width=document.documentElement.clientWidth,height=document.documentElement.clientHeight;
+  const longest=Math.max(width,height);
+  const ratio=mobile?Math.min(devicePixelRatio,1.75,1500/longest)*scale:
+   Math.min(devicePixelRatio,1.6,2048/width)*scale;
+  renderer.setDrawingBufferSize(width,height,ratio);
   renderer.getDrawingBufferSize(screen);
-  camera.aspect=innerWidth/innerHeight;
+  camera.aspect=width/height;
   camera.updateProjectionMatrix();
   scene.setSize(screen.x,screen.y);
   mirror.setSize(Math.ceil(screen.x*.44),Math.ceil(screen.y*.44));
@@ -159,5 +164,5 @@ export function createGraphics(renderer, world, camera) {
   renderer.setRenderTarget(null);renderer.render(quad,ortho);
  }
  resize();
- return {draw,resize,mirror,screen,get reflect(){return reflect}};
+ return {draw,resize,mirror,screen,mobile,get reflect(){return reflect}};
 }
